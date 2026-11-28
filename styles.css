@@ -309,11 +309,40 @@ button {
   to { transform: rotate(360deg); }
 }
 
-/* ---------- Main Container ---------- */
-.main-content {
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.site-footer {
+  margin-top: auto;
+  border-top: 1px solid var(--border-light);
+  background: var(--bg-surface);
+}
+
+.site-footer-inner {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 20px 24px 48px;
+  padding: 14px 24px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.site-footer-inner strong {
+  font-family: var(--font-display);
+  color: var(--brand-navy);
+  font-weight: 700;
+}
+
+/* ---------- Main Container ---------- */
+.main-content {
+  width: 100%;
+  flex: 1;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 20px 24px 40px;
   display: flex;
   flex-direction: column;
   gap: 18px;
