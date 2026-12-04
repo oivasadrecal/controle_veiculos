@@ -255,15 +255,22 @@
 
   function normalizeVehicleType(rawType, modeloFallback = '') {
     const t = String(rawType || '').trim().toLowerCase();
+    const m = String(modeloFallback || '').trim().toLowerCase();
+
+    if (/\bmobi\b/.test(t) || /\bmobi\b/.test(m)) return 'Mobi';
     if (/picape|pick-?up|caminhonete/.test(t)) return 'Picape';
     if (/caminh/.test(t)) return 'Caminhão';
     if (/outro/.test(t)) return 'Outro';
 
-    const m = String(modeloFallback || '').trim().toLowerCase();
     if (/picape|pick-?up|caminhonete|ranger|hilux|s10|strada|saveiro|l200|triton|amarok|frontier|toro|montana|oroch/.test(m)) {
       return 'Picape';
     }
     return 'Caminhão';
+  }
+
+  function isExcludedFromOperationalCapacity(vehicle) {
+    const tipo = normalizeVehicleType(vehicle.tipo_veiculo, vehicle.modelo);
+    return tipo === 'Mobi';
   }
 
   function firestoreBaseDocRoot() {
@@ -982,14 +989,18 @@
     for (const v of state.vehicles) {
       const inMaint = isMaintenance(v.em_manutencao);
       const tipo = normalizeVehicleType(v.tipo_veiculo, v.modelo);
-      if (!buckets[tipo]) buckets[tipo] = { available: 0, unavailable: 0 };
+      const countInCapacity = !isExcludedFromOperationalCapacity(v);
+
+      if (countInCapacity && !buckets[tipo]) {
+        buckets[tipo] = { available: 0, unavailable: 0 };
+      }
 
       if (inMaint) {
         unavailable++;
-        buckets[tipo].unavailable++;
+        if (countInCapacity) buckets[tipo].unavailable++;
       } else {
         available++;
-        buckets[tipo].available++;
+        if (countInCapacity) buckets[tipo].available++;
       }
     }
 
