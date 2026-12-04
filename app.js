@@ -284,13 +284,13 @@
     const m = String(modeloFallback || '').trim().toLowerCase();
 
     if (/\bmobi\b/.test(t) || /\bmobi\b/.test(m)) return 'Mobi';
-    if (/picape|pick-?up|caminhonete/.test(t)) return 'Picape';
-    if (/caminh/.test(t)) return 'Caminhão';
-    if (/outro/.test(t)) return 'Outro';
-
-    if (/picape|pick-?up|caminhonete|ranger|hilux|s10|strada|saveiro|l200|triton|amarok|frontier|toro|montana|oroch/.test(m)) {
+    if (
+      /picape|pick-?up|caminhonete/.test(t) ||
+      /picape|pick-?up|caminhonete|ranger|hilux|\bs[-\s]?10\b|strada|saveiro|l200|triton|amarok|frontier|toro|montana|oroch/.test(m)
+    ) {
       return 'Picape';
     }
+    if (/outro/.test(t)) return 'Outro';
     return 'Caminhão';
   }
 
@@ -1195,7 +1195,7 @@
       const labelY = Math.max(15, yUnavail - 7);
 
       const isSelected = state.vehicleTypeFilter === tipo;
-      const isDimmed = state.vehicleTypeFilter !== 'all' && !isSelected;
+      const isDimmed = state.vehicleTypeFilter !== 'all' && state.vehicleTypeFilter !== 'operacional' && !isSelected;
 
       const clipId = `bar-clip-${idx}`;
       const labelText = sum > 0 ? `${pctAvail}% Disponível` : '0 veículos';
@@ -1226,7 +1226,9 @@
     barSvg.innerHTML = gridHTML + barsHTML;
 
     const hintEl = document.getElementById('capacity-chart-hint');
-    if (state.vehicleTypeFilter !== 'all') {
+    if (state.vehicleTypeFilter === 'operacional') {
+      hintEl.textContent = 'Filtrando: Caminhões e Picapes (sem Mobi)';
+    } else if (state.vehicleTypeFilter !== 'all') {
       hintEl.textContent = `Filtrando: ${state.vehicleTypeFilter} (clique novamente na barra para mostrar todos)`;
     } else {
       hintEl.textContent = 'Clique em uma barra para ver o detalhamento';
@@ -1250,7 +1252,10 @@
       if (state.availabilityFilter === 'manutencao' && opStatus !== 'manutencao') return false;
       if (state.availabilityFilter === 'recolhido' && opStatus !== 'recolhido') return false;
 
-      if (state.vehicleTypeFilter !== 'all') {
+      if (state.vehicleTypeFilter === 'operacional') {
+        const tipo = normalizeVehicleType(vehicle.tipo_veiculo, vehicle.modelo);
+        if (tipo !== 'Caminhão' && tipo !== 'Picape') return false;
+      } else if (state.vehicleTypeFilter !== 'all') {
         const tipo = normalizeVehicleType(vehicle.tipo_veiculo, vehicle.modelo);
         if (tipo !== state.vehicleTypeFilter) return false;
       }
@@ -1292,7 +1297,7 @@
     });
 
     filtered.sort((a, b) => {
-      if (state.sortBy === 'urgency') {
+      if (state.sortBy === 'urgency' || state.sortBy.startsWith('only-')) {
         const rankA = state.systemFilter !== 'all' ? a.evals[state.systemFilter].rank : a.minRank;
         const rankB = state.systemFilter !== 'all' ? b.evals[state.systemFilter].rank : b.minRank;
         if (rankA !== rankB) return rankA - rankB;
@@ -2076,7 +2081,18 @@
     });
 
     document.getElementById('sort-select').addEventListener('change', (e) => {
-      state.sortBy = e.target.value;
+      const val = e.target.value;
+      state.sortBy = val;
+      if (val === 'only-caminhao') {
+        state.vehicleTypeFilter = 'Caminhão';
+      } else if (val === 'only-picape') {
+        state.vehicleTypeFilter = 'Picape';
+      } else if (val === 'only-operacional') {
+        state.vehicleTypeFilter = 'operacional';
+      } else {
+        state.vehicleTypeFilter = 'all';
+      }
+      renderCharts();
       renderBoard();
     });
 
@@ -2085,8 +2101,10 @@
       state.systemFilter = 'all';
       state.availabilityFilter = 'all';
       state.vehicleTypeFilter = 'all';
+      state.sortBy = 'urgency';
       state.search = '';
       document.getElementById('search-input').value = '';
+      document.getElementById('sort-select').value = 'urgency';
       renderAll();
     });
 
@@ -2096,8 +2114,10 @@
         state.systemFilter = 'all';
         state.availabilityFilter = 'all';
         state.vehicleTypeFilter = 'all';
+        state.sortBy = 'urgency';
         state.search = '';
         document.getElementById('search-input').value = '';
+        document.getElementById('sort-select').value = 'urgency';
         renderAll();
       } else {
         openVehicleDrawer(null);
@@ -2128,6 +2148,19 @@
       if (!barEl) return;
       const tipo = barEl.dataset.barType;
       state.vehicleTypeFilter = state.vehicleTypeFilter === tipo ? 'all' : tipo;
+      const sortSel = document.getElementById('sort-select');
+      if (sortSel) {
+        if (state.vehicleTypeFilter === 'Caminhão') {
+          sortSel.value = 'only-caminhao';
+          state.sortBy = 'only-caminhao';
+        } else if (state.vehicleTypeFilter === 'Picape') {
+          sortSel.value = 'only-picape';
+          state.sortBy = 'only-picape';
+        } else {
+          sortSel.value = 'urgency';
+          state.sortBy = 'urgency';
+        }
+      }
       renderCharts();
       renderBoard();
     };
