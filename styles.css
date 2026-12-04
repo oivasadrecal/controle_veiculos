@@ -893,6 +893,112 @@ button {
   border-left-color: var(--border-strong);
 }
 
+/* Destaque total de viatura em manutenção (vermelho suave, não muito escuro) */
+.fleet-table tbody tr.row-maintenance {
+  background-color: #FBCBCB;
+  border-bottom-color: #F19999;
+}
+
+.fleet-table tbody tr.row-maintenance:hover {
+  background-color: #F8B8B8;
+}
+
+.fleet-table tbody tr.row-maintenance td:first-child {
+  border-left-color: #DC2626;
+}
+
+.fleet-table tbody tr.row-maintenance .vehicle-meta,
+.fleet-table tbody tr.row-maintenance .vehicle-unidade,
+.fleet-table tbody tr.row-maintenance .sys-laudo {
+  color: #5C1D1D;
+}
+
+.fleet-table tbody tr.row-maintenance .vehicle-obs-badge {
+  background: rgba(255, 255, 255, 0.72);
+  color: #6E1818;
+}
+
+.fleet-table tbody tr.row-maintenance .quick-renew-btn {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: #E89A9A;
+  color: #6E1818;
+}
+
+.fleet-table tbody tr.row-maintenance .quick-renew-btn:hover {
+  background: #FFFFFF;
+  border-color: #DC2626;
+  color: #991B1B;
+}
+
+.maintenance-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.maintenance-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-light);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.maintenance-toggle:hover {
+  border-color: #E89A9A;
+}
+
+.maintenance-toggle.is-active {
+  background: #FBCBCB;
+  border-color: #DC2626;
+}
+
+.maintenance-toggle input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: #DC2626;
+}
+
+.maintenance-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.maintenance-toggle-text strong {
+  font-size: 0.86rem;
+  color: var(--ink-primary);
+}
+
+.maintenance-toggle.is-active .maintenance-toggle-text strong {
+  color: #7F1D1D;
+}
+
+.maintenance-toggle-text span {
+  font-size: 0.76rem;
+  color: var(--ink-secondary);
+}
+
+.maintenance-toggle.is-active .maintenance-toggle-text span {
+  color: #6E1818;
+}
+
 /* Identificação da Viatura + Placa Mercosul */
 .vehicle-id-top {
   display: flex;
@@ -1100,6 +1206,32 @@ button {
 .vehicle-card.row-expired { border-left-color: var(--signal-red); }
 .vehicle-card.row-warning { border-left-color: #D97706; }
 .vehicle-card.row-ok { border-left-color: var(--signal-green); }
+
+.vehicle-card.row-maintenance {
+  background-color: #FBCBCB;
+  border-color: #F19999;
+  border-left-color: #DC2626;
+}
+
+.vehicle-card.row-maintenance .card-systems,
+.vehicle-card.row-maintenance .card-foot {
+  border-top-color: #F19999;
+}
+
+.vehicle-card.row-maintenance .card-sys-row {
+  background: rgba(255, 255, 255, 0.74);
+  border: 1px solid #F3AAAA;
+}
+
+.vehicle-card.row-maintenance .vehicle-meta,
+.vehicle-card.row-maintenance .vehicle-unidade {
+  color: #5C1D1D;
+}
+
+.vehicle-card.row-maintenance .vehicle-obs-badge {
+  background: rgba(255, 255, 255, 0.72);
+  color: #6E1818;
+}
 
 .card-head {
   display: flex;
@@ -1805,5 +1937,11 @@ button {
 
   .fleet-table tr {
     break-inside: avoid;
+  }
+
+  .fleet-table tbody tr.row-maintenance,
+  .maintenance-badge {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

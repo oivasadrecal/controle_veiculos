@@ -238,11 +238,18 @@
   // ---------- Firebase Firestore via API REST Oficial (HTTP padrão, sem bloqueio WebChannel) ----------
   const VEHICLE_FIELDS = [
     'id', 'prefixo', 'placa', 'modelo', 'unidade',
+    'em_manutencao',
     'dieletrico_vencimento', 'dieletrico_laudo',
     'tacografo_vencimento', 'tacografo_laudo',
     'acustico_vencimento', 'acustico_laudo',
     'observacoes', 'atualizado_em'
   ];
+
+  function isMaintenance(val) {
+    if (val === true) return true;
+    const s = String(val ?? '').trim().toLowerCase();
+    return s === 'true' || s === 'sim' || s === '1' || s === 'manutencao' || s === 'manutenção';
+  }
 
   function firestoreBaseDocRoot() {
     const fb = getFirebaseConfig();
@@ -284,6 +291,7 @@
       placa: readFirestoreField(f.placa).trim(),
       modelo: readFirestoreField(f.modelo).trim(),
       unidade: readFirestoreField(f.unidade).trim(),
+      em_manutencao: isMaintenance(readFirestoreField(f.em_manutencao)),
       dieletrico_vencimento: normalizeFlexibleDate(readFirestoreField(f.dieletrico_vencimento)),
       dieletrico_laudo: readFirestoreField(f.dieletrico_laudo).trim(),
       tacografo_vencimento: normalizeFlexibleDate(readFirestoreField(f.tacografo_vencimento)),
@@ -647,6 +655,8 @@
         } else if (!/(status|situacao)/.test(h)) {
           if (map.acustico_vencimento === undefined) map.acustico_vencimento = idx;
         }
+      } else if (map.em_manutencao === undefined && /manutenc/.test(h)) {
+        map.em_manutencao = idx;
       } else if (map.observacoes === undefined && /(obs|observac)/.test(h)) {
         map.observacoes = idx;
       }
@@ -761,6 +771,7 @@
         placa: placaRaw ? formatPlate(placaRaw) : '',
         modelo: get('modelo'),
         unidade: get('unidade'),
+        em_manutencao: isMaintenance(get('em_manutencao')),
         dieletrico_vencimento: normalizeFlexibleDate(get('dieletrico_vencimento')),
         dieletrico_laudo: get('dieletrico_laudo'),
         tacografo_vencimento: normalizeFlexibleDate(get('tacografo_vencimento')),
@@ -906,12 +917,16 @@
     document.getElementById('bar-green').style.width = pct(itemOk);
     document.getElementById('bar-neutral').style.width = pct(itemNone);
 
+    const maintCount = state.vehicles.filter((v) => isMaintenance(v.em_manutencao)).length;
+    const maintSuffix = maintCount > 0 ? ` · ${maintCount} em manutenção` : '';
     const summaryEl = document.getElementById('readiness-summary');
     if (datedItems === 0) {
-      summaryEl.textContent = 'Nenhum vencimento cadastrado ainda';
+      summaryEl.textContent = maintCount > 0
+        ? `Nenhum vencimento cadastrado ainda${maintSuffix}`
+        : 'Nenhum vencimento cadastrado ainda';
     } else {
       const okPct = Math.round((itemOk / datedItems) * 100);
-      summaryEl.textContent = `${okPct}% dos laudos em dia · ${itemExpired} vencido(s) · ${itemWarning} a vencer`;
+      summaryEl.textContent = `${okPct}% dos laudos em dia · ${itemExpired} vencido(s) · ${itemWarning} a vencer${maintSuffix}`;
     }
 
     for (const sys of SYSTEMS) {
@@ -952,7 +967,8 @@
           vehicle.dieletrico_laudo,
           vehicle.tacografo_laudo,
           vehicle.acustico_laudo,
-          vehicle.observacoes
+          vehicle.observacoes,
+          isMaintenance(vehicle.em_manutencao) ? 'em manutenção manutencao' : ''
         ].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
@@ -1076,10 +1092,19 @@
       : `Exibindo ${rows.length} de ${state.vehicles.length} viaturas`;
 
     // Render Desktop Table
+    const maintBadgeHTML = `
+      <span class="maintenance-badge">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+        </svg>
+        Em manutenção
+      </span>`;
+
     tbody.innerHTML = rows.map(({ vehicle, evals, overallStatus }) => {
       const plateFormatted = formatPlate(vehicle.placa);
+      const inMaint = isMaintenance(vehicle.em_manutencao);
       return `
-        <tr class="row-${overallStatus}">
+        <tr class="row-${overallStatus}${inMaint ? ' row-maintenance' : ''}">
           <td>
             <div class="vehicle-id-top">
               <span class="vehicle-prefixo">${esc(vehicle.prefixo || 'Sem prefixo')}</span>
@@ -1088,6 +1113,7 @@
                 <span class="mercosul-plate-code">${esc(plateFormatted)}</span>
               </span>
             </div>
+            ${inMaint ? maintBadgeHTML : ''}
             <div class="vehicle-meta">
               ${vehicle.modelo ? `<span>${esc(vehicle.modelo)}</span>` : ''}
               ${vehicle.unidade ? `<span class="vehicle-unidade">${esc(vehicle.unidade)}</span>` : ''}
@@ -1114,6 +1140,7 @@
     // Render Mobile Cards
     cardsWrap.innerHTML = rows.map(({ vehicle, evals, overallStatus }) => {
       const plateFormatted = formatPlate(vehicle.placa);
+      const inMaint = isMaintenance(vehicle.em_manutencao);
       const sysRows = SYSTEMS.map((sys) => {
         const ev = evals[sys.key];
         const laudo = vehicle[`${sys.key}_laudo`];
@@ -1132,10 +1159,11 @@
       }).join('');
 
       return `
-        <article class="vehicle-card row-${overallStatus}">
+        <article class="vehicle-card row-${overallStatus}${inMaint ? ' row-maintenance' : ''}">
           <div class="card-head">
             <div>
               <div class="vehicle-prefixo">${esc(vehicle.prefixo || 'Sem prefixo')}</div>
+              ${inMaint ? maintBadgeHTML : ''}
               <div class="vehicle-meta">
                 ${vehicle.modelo ? `<span>${esc(vehicle.modelo)}</span>` : ''}
                 ${vehicle.unidade ? `<span class="vehicle-unidade">${esc(vehicle.unidade)}</span>` : ''}
@@ -1172,6 +1200,14 @@
     badge.textContent = ev.pillText;
   }
 
+  function updateMaintenanceToggleUI() {
+    const chk = document.getElementById('field-em-manutencao');
+    const card = document.getElementById('maintenance-toggle-card');
+    if (chk && card) {
+      card.classList.toggle('is-active', chk.checked);
+    }
+  }
+
   function openVehicleDrawer(vehicle = null) {
     const drawer = document.getElementById('vehicle-drawer');
     const isEdit = Boolean(vehicle);
@@ -1188,6 +1224,8 @@
     document.getElementById('field-placa').value = isEdit ? (vehicle.placa || '') : '';
     document.getElementById('field-modelo').value = isEdit ? (vehicle.modelo || '') : '';
     document.getElementById('field-unidade').value = isEdit ? (vehicle.unidade || '') : '';
+    document.getElementById('field-em-manutencao').checked = isEdit ? isMaintenance(vehicle.em_manutencao) : false;
+    updateMaintenanceToggleUI();
     document.getElementById('field-dieletrico-realizacao').value = '';
     document.getElementById('field-dieletrico-venc').value = isEdit ? (vehicle.dieletrico_vencimento || '') : '';
     document.getElementById('field-dieletrico-laudo').value = isEdit ? (vehicle.dieletrico_laudo || '') : '';
@@ -1225,6 +1263,7 @@
       placa: formatPlate(document.getElementById('field-placa').value.trim()),
       modelo: document.getElementById('field-modelo').value.trim(),
       unidade: document.getElementById('field-unidade').value.trim(),
+      em_manutencao: document.getElementById('field-em-manutencao').checked,
       dieletrico_vencimento: document.getElementById('field-dieletrico-venc').value.trim(),
       dieletrico_laudo: document.getElementById('field-dieletrico-laudo').value.trim(),
       tacografo_vencimento: document.getElementById('field-tacografo-venc').value.trim(),
@@ -1514,6 +1553,7 @@
       'Placa',
       'Modelo / Equipamento',
       'Base / Unidade',
+      'Em Manutenção',
       'Status Geral',
       'Dielétrico - Vencimento',
       'Dielétrico - Situação',
@@ -1535,6 +1575,7 @@
         formatPlate(vehicle.placa),
         vehicle.modelo || '',
         vehicle.unidade || '',
+        isMaintenance(vehicle.em_manutencao) ? 'Sim' : 'Não',
         statusLabelBR(overallStatus),
         vehicle.dieletrico_vencimento ? formatDateBR(vehicle.dieletrico_vencimento) : '',
         evals.dieletrico.pillText,
@@ -1727,6 +1768,7 @@
       if (e.target.id === 'vehicle-drawer') closeVehicleDrawer();
     });
     document.getElementById('vehicle-form').addEventListener('submit', handleSaveVehicle);
+    document.getElementById('field-em-manutencao').addEventListener('change', updateMaintenanceToggleUI);
 
     // Previews ao vivo e cálculo automático a partir da data de realização
     SYSTEMS.forEach((sys) => {
