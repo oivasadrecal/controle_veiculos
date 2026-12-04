@@ -977,7 +977,6 @@
   }
 
   function renderCharts() {
-    const total = state.vehicles.length;
     let available = 0;
     let unavailable = 0;
 
@@ -987,22 +986,26 @@
     };
 
     for (const v of state.vehicles) {
+      // Veículos Mobi ficam fora da contagem dos gráficos (rosca e capacidade operacional)
+      if (isExcludedFromOperationalCapacity(v)) continue;
+
       const inMaint = isMaintenance(v.em_manutencao);
       const tipo = normalizeVehicleType(v.tipo_veiculo, v.modelo);
-      const countInCapacity = !isExcludedFromOperationalCapacity(v);
 
-      if (countInCapacity && !buckets[tipo]) {
+      if (!buckets[tipo]) {
         buckets[tipo] = { available: 0, unavailable: 0 };
       }
 
       if (inMaint) {
         unavailable++;
-        if (countInCapacity) buckets[tipo].unavailable++;
+        buckets[tipo].unavailable++;
       } else {
         available++;
-        if (countInCapacity) buckets[tipo].available++;
+        buckets[tipo].available++;
       }
     }
+
+    const total = available + unavailable;
 
     // 1. Gráfico de Rosca (Estado Atual - OTNB-CX)
     const availPct = total > 0 ? (available / total) * 100 : 0;
@@ -1169,6 +1172,7 @@
     });
 
     const filtered = enriched.filter(({ vehicle, evals, overallStatus }) => {
+      if (state.availabilityFilter !== 'all' && isExcludedFromOperationalCapacity(vehicle)) return false;
       if (state.availabilityFilter === 'available' && isMaintenance(vehicle.em_manutencao)) return false;
       if (state.availabilityFilter === 'maintenance' && !isMaintenance(vehicle.em_manutencao)) return false;
 
