@@ -14,8 +14,10 @@
 
   const state = {
     vehicles: [],
-    statusFilter: 'all',     // all | expired | warning | ok
-    systemFilter: 'all',     // all | dieletrico | tacografo | acustico
+    statusFilter: 'all',       // all | expired | warning | ok
+    systemFilter: 'all',       // all | dieletrico | tacografo | acustico
+    availabilityFilter: 'all', // all | available | maintenance
+    vehicleTypeFilter: 'all',  // all | Caminhão | Picape | Outro
     search: '',
     sortBy: 'urgency',
     loading: true,
@@ -25,7 +27,7 @@
     connectionError: false,
     connectionErrorDetail: '',
     pendingDeleteId: null,
-    renewTarget: null        // { vehicleId, sysKey, activeMonths }
+    renewTarget: null          // { vehicleId, sysKey, activeMonths }
   };
 
   let autoSyncTimer = null;
@@ -237,7 +239,7 @@
 
   // ---------- Firebase Firestore via API REST Oficial (HTTP padrão, sem bloqueio WebChannel) ----------
   const VEHICLE_FIELDS = [
-    'id', 'prefixo', 'placa', 'modelo', 'unidade',
+    'id', 'prefixo', 'placa', 'modelo', 'tipo_veiculo', 'unidade',
     'em_manutencao',
     'dieletrico_vencimento', 'dieletrico_laudo',
     'tacografo_vencimento', 'tacografo_laudo',
@@ -249,6 +251,19 @@
     if (val === true) return true;
     const s = String(val ?? '').trim().toLowerCase();
     return s === 'true' || s === 'sim' || s === '1' || s === 'manutencao' || s === 'manutenção';
+  }
+
+  function normalizeVehicleType(rawType, modeloFallback = '') {
+    const t = String(rawType || '').trim().toLowerCase();
+    if (/picape|pick-?up|caminhonete/.test(t)) return 'Picape';
+    if (/caminh/.test(t)) return 'Caminhão';
+    if (/outro/.test(t)) return 'Outro';
+
+    const m = String(modeloFallback || '').trim().toLowerCase();
+    if (/picape|pick-?up|caminhonete|ranger|hilux|s10|strada|saveiro|l200|triton|amarok|frontier|toro|montana|oroch/.test(m)) {
+      return 'Picape';
+    }
+    return 'Caminhão';
   }
 
   function firestoreBaseDocRoot() {
@@ -285,11 +300,13 @@
     const f = doc.fields || {};
     const nameParts = String(doc.name || '').split('/');
     const docId = decodeURIComponent(nameParts[nameParts.length - 1] || '') || readFirestoreField(f.id);
+    const modelo = readFirestoreField(f.modelo).trim();
     return {
       id: docId,
       prefixo: sanitizePrefixo(readFirestoreField(f.prefixo)),
       placa: readFirestoreField(f.placa).trim(),
-      modelo: readFirestoreField(f.modelo).trim(),
+      modelo: modelo,
+      tipo_veiculo: normalizeVehicleType(readFirestoreField(f.tipo_veiculo), modelo),
       unidade: readFirestoreField(f.unidade).trim(),
       em_manutencao: isMaintenance(readFirestoreField(f.em_manutencao)),
       dieletrico_vencimento: normalizeFlexibleDate(readFirestoreField(f.dieletrico_vencimento)),
@@ -633,6 +650,8 @@
         map.prefixo = idx;
       } else if (map.placa === undefined && /placa/.test(h)) {
         map.placa = idx;
+      } else if (map.tipo_veiculo === undefined && /^tipo(\s+de\s+veiculo)?$|^categoria$/.test(h)) {
+        map.tipo_veiculo = idx;
       } else if (map.modelo === undefined && /(modelo|equipamento|tipo|descricao)/.test(h)) {
         map.modelo = idx;
       } else if (map.unidade === undefined && /(unidade|base|setor|local|regional)/.test(h)) {
@@ -770,6 +789,7 @@
         prefixo: prefixo || placaRaw,
         placa: placaRaw ? formatPlate(placaRaw) : '',
         modelo: get('modelo'),
+        tipo_veiculo: normalizeVehicleType(get('tipo_veiculo'), get('modelo')),
         unidade: get('unidade'),
         em_manutencao: isMaintenance(get('em_manutencao')),
         dieletrico_vencimento: normalizeFlexibleDate(get('dieletrico_vencimento')),
@@ -949,6 +969,186 @@
     }
   }
 
+  function renderCharts() {
+    const total = state.vehicles.length;
+    let available = 0;
+    let unavailable = 0;
+
+    const buckets = {
+      'Caminhão': { available: 0, unavailable: 0 },
+      'Picape': { available: 0, unavailable: 0 }
+    };
+
+    for (const v of state.vehicles) {
+      const inMaint = isMaintenance(v.em_manutencao);
+      const tipo = normalizeVehicleType(v.tipo_veiculo, v.modelo);
+      if (!buckets[tipo]) buckets[tipo] = { available: 0, unavailable: 0 };
+
+      if (inMaint) {
+        unavailable++;
+        buckets[tipo].unavailable++;
+      } else {
+        available++;
+        buckets[tipo].available++;
+      }
+    }
+
+    // 1. Gráfico de Rosca (Estado Atual - OTNB-CX)
+    const availPct = total > 0 ? (available / total) * 100 : 0;
+    const unavailPct = total > 0 ? (unavailable / total) * 100 : 0;
+
+    const pctText = total > 0 ? `${availPct.toFixed(1)}%` : '0%';
+    const pctEl = document.getElementById('donut-pct-value');
+    pctEl.textContent = pctText;
+    pctEl.classList.toggle('is-low', total > 0 && availPct < 50);
+
+    document.getElementById('legend-available-text').textContent =
+      `Frota Disponível – ${availPct.toFixed(1)}% (${available} ${available === 1 ? 'veículo' : 'veículos'})`;
+    document.getElementById('legend-unavailable-text').textContent =
+      `Frota Indisponível – ${unavailPct.toFixed(1)}% (${unavailable} ${unavailable === 1 ? 'veículo' : 'veículos'})`;
+
+    document.getElementById('legend-available').classList.toggle('is-active', state.availabilityFilter === 'available');
+    document.getElementById('legend-unavailable').classList.toggle('is-active', state.availabilityFilter === 'maintenance');
+
+    const donutSvg = document.getElementById('donut-chart-svg');
+    const cx = 110;
+    const cy = 110;
+    const r = 78;
+    const strokeW = 30;
+    const circ = 2 * Math.PI * r;
+
+    if (total === 0) {
+      donutSvg.innerHTML = `
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#E2E8F0" stroke-width="${strokeW}" />
+      `;
+    } else if (unavailable === 0) {
+      donutSvg.innerHTML = `
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#00B85C" stroke-width="${strokeW}" />
+      `;
+    } else if (available === 0) {
+      donutSvg.innerHTML = `
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#E5484D" stroke-width="${strokeW}" />
+      `;
+    } else {
+      const gap = 3.5;
+      const availLen = Math.max(0, (available / total) * circ - gap);
+      const unavailLen = Math.max(0, (unavailable / total) * circ - gap);
+      const unavailOffset = -((available / total) * circ);
+      // Começa na direita (0 deg) indo no sentido horário igual à imagem de referência: verde grande + fatia vermelha à direita/baixo
+      donutSvg.innerHTML = `
+        <g transform="rotate(0 ${cx} ${cy})">
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#E5484D" stroke-width="${strokeW}"
+            stroke-dasharray="${unavailLen.toFixed(2)} ${circ.toFixed(2)}"
+            stroke-dashoffset="0" />
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#00B85C" stroke-width="${strokeW}"
+            stroke-dasharray="${availLen.toFixed(2)} ${circ.toFixed(2)}"
+            stroke-dashoffset="${(-((unavailable / total) * circ)).toFixed(2)}" />
+        </g>
+      `;
+      void unavailOffset;
+    }
+
+    // 2. Gráfico de Barras Empilhadas (Capacidade Operacional da Frota)
+    const barTypes = ['Caminhão', 'Picape'];
+    if (buckets['Outro'] && (buckets['Outro'].available + buckets['Outro'].unavailable) > 0) {
+      barTypes.push('Outro');
+    }
+
+    const maxTotal = Math.max(
+      1,
+      ...barTypes.map((t) => buckets[t].available + buckets[t].unavailable)
+    );
+    // Escala limpa no eixo Y (4 divisões redondas, ex.: 0, 6, 12, 18, 24)
+    const rawStep = Math.ceil(maxTotal / 4);
+    const niceStep = rawStep <= 1 ? 1 : rawStep <= 2 ? 2 : rawStep <= 5 ? Math.ceil(rawStep / 2) * 2 : Math.ceil(rawStep / 6) * 6;
+    const yMax = Math.max(niceStep * 4, 4);
+
+    const svgW = 540;
+    const svgH = 230;
+    const padL = 58;
+    const padR = 20;
+    const padT = 28;
+    const padB = 34;
+    const plotW = svgW - padL - padR;
+    const plotH = svgH - padT - padB;
+
+    let gridHTML = '';
+    for (let i = 0; i <= 4; i++) {
+      const val = i * niceStep;
+      const y = padT + plotH - (val / yMax) * plotH;
+      gridHTML += `
+        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgW - padR}" y2="${y.toFixed(1)}"
+          stroke="${i === 0 ? '#94A3B8' : '#E2E8F0'}" stroke-width="${i === 0 ? 1.2 : 1}"
+          ${i > 0 ? 'stroke-dasharray="3 3"' : ''} />
+        <line x1="${padL - 5}" y1="${y.toFixed(1)}" x2="${padL}" y2="${y.toFixed(1)}" stroke="#94A3B8" stroke-width="1" />
+        <text x="${padL - 9}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748B" font-size="11" font-family="Plus Jakarta Sans, sans-serif">${val}</text>
+      `;
+    }
+
+    // Eixo Y vertical + rótulo rotacionado
+    gridHTML += `
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#94A3B8" stroke-width="1.2" />
+      <text x="16" y="${(padT + plotH / 2).toFixed(1)}" text-anchor="middle" fill="#64748B" font-size="11.5" font-weight="600"
+        font-family="Plus Jakarta Sans, sans-serif" transform="rotate(-90 16 ${(padT + plotH / 2).toFixed(1)})">Qtd. Veículos</text>
+    `;
+
+    const slotW = plotW / barTypes.length;
+    const barW = Math.min(136, slotW * 0.58);
+
+    let barsHTML = '';
+    barTypes.forEach((tipo, idx) => {
+      const b = buckets[tipo];
+      const sum = b.available + b.unavailable;
+      const pctAvail = sum > 0 ? Math.round((b.available / sum) * 100) : 0;
+
+      const x = padL + slotW * idx + (slotW - barW) / 2;
+      const availH = (b.available / yMax) * plotH;
+      const unavailH = (b.unavailable / yMax) * plotH;
+      const totalH = availH + unavailH;
+
+      const yAvail = padT + plotH - availH;
+      const yUnavail = padT + plotH - totalH;
+      const labelY = Math.max(15, yUnavail - 7);
+
+      const isSelected = state.vehicleTypeFilter === tipo;
+      const isDimmed = state.vehicleTypeFilter !== 'all' && !isSelected;
+
+      const clipId = `bar-clip-${idx}`;
+      const labelText = sum > 0 ? `${pctAvail}% Disponível` : '0 veículos';
+
+      barsHTML += `
+        <g class="bar-group${isDimmed ? ' is-dimmed' : ''}" data-bar-type="${esc(tipo)}" tabindex="0" role="button"
+          aria-label="${esc(tipo)}: ${b.available} disponíveis, ${b.unavailable} indisponíveis (${pctAvail}% disponível)">
+          <title>${esc(tipo)}: ${b.available} disponível(is), ${b.unavailable} indisponível(is) de ${sum} (${pctAvail}%)</title>
+          <defs>
+            <clipPath id="${clipId}">
+              <rect x="${x.toFixed(1)}" y="${yUnavail.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, totalH).toFixed(1)}" rx="4" ry="4" />
+            </clipPath>
+          </defs>
+          ${totalH > 0 ? `
+            <g clip-path="url(#${clipId})">
+              ${availH > 0 ? `<rect x="${x.toFixed(1)}" y="${yAvail.toFixed(1)}" width="${barW.toFixed(1)}" height="${availH.toFixed(1)}" fill="#00B85C" />` : ''}
+              ${unavailH > 0 ? `<rect x="${x.toFixed(1)}" y="${yUnavail.toFixed(1)}" width="${barW.toFixed(1)}" height="${unavailH.toFixed(1)}" fill="#E5484D" />` : ''}
+            </g>
+          ` : ''}
+          ${isSelected ? `<rect x="${(x - 3).toFixed(1)}" y="${Math.max(padT, yUnavail - 3).toFixed(1)}" width="${(barW + 6).toFixed(1)}" height="${Math.max(6, totalH + 3).toFixed(1)}" fill="none" stroke="#1A3A5C" stroke-width="2" rx="6" />` : ''}
+          <text x="${(x + barW / 2).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="#141B24" font-size="12" font-weight="700" font-family="Space Grotesk, sans-serif">${labelText}</text>
+          <text x="${(x + barW / 2).toFixed(1)}" y="${(padT + plotH + 20).toFixed(1)}" text-anchor="middle" fill="${isSelected ? '#1A3A5C' : '#475569'}" font-size="12.5" font-weight="${isSelected ? '700' : '600'}" font-family="Plus Jakarta Sans, sans-serif">${esc(tipo)}</text>
+        </g>
+      `;
+    });
+
+    const barSvg = document.getElementById('capacity-chart-svg');
+    barSvg.innerHTML = gridHTML + barsHTML;
+
+    const hintEl = document.getElementById('capacity-chart-hint');
+    if (state.vehicleTypeFilter !== 'all') {
+      hintEl.textContent = `Filtrando: ${state.vehicleTypeFilter} (clique novamente na barra para mostrar todos)`;
+    } else {
+      hintEl.textContent = 'Clique em uma barra para ver o detalhamento';
+    }
+  }
+
   function getFilteredVehicles() {
     const q = state.search.trim().toLowerCase();
 
@@ -958,17 +1158,26 @@
     });
 
     const filtered = enriched.filter(({ vehicle, evals, overallStatus }) => {
+      if (state.availabilityFilter === 'available' && isMaintenance(vehicle.em_manutencao)) return false;
+      if (state.availabilityFilter === 'maintenance' && !isMaintenance(vehicle.em_manutencao)) return false;
+
+      if (state.vehicleTypeFilter !== 'all') {
+        const tipo = normalizeVehicleType(vehicle.tipo_veiculo, vehicle.modelo);
+        if (tipo !== state.vehicleTypeFilter) return false;
+      }
+
       if (q) {
         const hay = [
           vehicle.prefixo,
           vehicle.placa,
           vehicle.modelo,
+          normalizeVehicleType(vehicle.tipo_veiculo, vehicle.modelo),
           vehicle.unidade,
           vehicle.dieletrico_laudo,
           vehicle.tacografo_laudo,
           vehicle.acustico_laudo,
           vehicle.observacoes,
-          isMaintenance(vehicle.em_manutencao) ? 'em manutenção manutencao' : ''
+          isMaintenance(vehicle.em_manutencao) ? 'em manutenção manutencao indisponivel indisponível' : 'disponivel disponível'
         ].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
@@ -1038,7 +1247,12 @@
     const clearBtn = document.getElementById('btn-clear-filters');
     const clearAllBtn = document.getElementById('btn-clear-all');
 
-    const hasActiveFilter = state.statusFilter !== 'all' || state.systemFilter !== 'all' || state.search.trim() !== '';
+    const hasActiveFilter =
+      state.statusFilter !== 'all' ||
+      state.systemFilter !== 'all' ||
+      state.availabilityFilter !== 'all' ||
+      state.vehicleTypeFilter !== 'all' ||
+      state.search.trim() !== '';
     clearBtn.hidden = !hasActiveFilter;
     clearAllBtn.hidden = state.loading || state.vehicles.length === 0;
 
@@ -1188,6 +1402,7 @@
   function renderAll() {
     renderSyncStatus();
     renderSemaphore();
+    renderCharts();
     renderBoard();
   }
 
@@ -1223,6 +1438,9 @@
     document.getElementById('field-prefixo').value = isEdit ? (vehicle.prefixo || '') : '';
     document.getElementById('field-placa').value = isEdit ? (vehicle.placa || '') : '';
     document.getElementById('field-modelo').value = isEdit ? (vehicle.modelo || '') : '';
+    document.getElementById('field-tipo-veiculo').value = isEdit
+      ? normalizeVehicleType(vehicle.tipo_veiculo, vehicle.modelo)
+      : 'Caminhão';
     document.getElementById('field-unidade').value = isEdit ? (vehicle.unidade || '') : '';
     document.getElementById('field-em-manutencao').checked = isEdit ? isMaintenance(vehicle.em_manutencao) : false;
     updateMaintenanceToggleUI();
@@ -1262,6 +1480,7 @@
       prefixo: document.getElementById('field-prefixo').value.trim(),
       placa: formatPlate(document.getElementById('field-placa').value.trim()),
       modelo: document.getElementById('field-modelo').value.trim(),
+      tipo_veiculo: document.getElementById('field-tipo-veiculo').value || 'Caminhão',
       unidade: document.getElementById('field-unidade').value.trim(),
       em_manutencao: document.getElementById('field-em-manutencao').checked,
       dieletrico_vencimento: document.getElementById('field-dieletrico-venc').value.trim(),
@@ -1433,6 +1652,8 @@
       await firestoreClearAll();
       state.statusFilter = 'all';
       state.systemFilter = 'all';
+      state.availabilityFilter = 'all';
+      state.vehicleTypeFilter = 'all';
       state.search = '';
       document.getElementById('search-input').value = '';
       closeModal('clear-all-modal');
@@ -1552,6 +1773,7 @@
       'Prefixo',
       'Placa',
       'Modelo / Equipamento',
+      'Tipo de Veículo',
       'Base / Unidade',
       'Em Manutenção',
       'Status Geral',
@@ -1574,6 +1796,7 @@
         vehicle.prefixo || '',
         formatPlate(vehicle.placa),
         vehicle.modelo || '',
+        normalizeVehicleType(vehicle.tipo_veiculo, vehicle.modelo),
         vehicle.unidade || '',
         isMaintenance(vehicle.em_manutencao) ? 'Sim' : 'Não',
         statusLabelBR(overallStatus),
@@ -1726,6 +1949,8 @@
     document.getElementById('btn-clear-filters').addEventListener('click', () => {
       state.statusFilter = 'all';
       state.systemFilter = 'all';
+      state.availabilityFilter = 'all';
+      state.vehicleTypeFilter = 'all';
       state.search = '';
       document.getElementById('search-input').value = '';
       renderAll();
@@ -1735,11 +1960,42 @@
       if (e.currentTarget.dataset.emptyAction === 'clear') {
         state.statusFilter = 'all';
         state.systemFilter = 'all';
+        state.availabilityFilter = 'all';
+        state.vehicleTypeFilter = 'all';
         state.search = '';
         document.getElementById('search-input').value = '';
         renderAll();
       } else {
         openVehicleDrawer(null);
+      }
+    });
+
+    // Interação dos Gráficos (Legenda da Rosca + Clique nas Barras)
+    document.querySelectorAll('[data-avail-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.availFilter;
+        state.availabilityFilter = state.availabilityFilter === target ? 'all' : target;
+        renderCharts();
+        renderBoard();
+      });
+    });
+
+    const capSvg = document.getElementById('capacity-chart-svg');
+    const toggleBarType = (barEl) => {
+      if (!barEl) return;
+      const tipo = barEl.dataset.barType;
+      state.vehicleTypeFilter = state.vehicleTypeFilter === tipo ? 'all' : tipo;
+      renderCharts();
+      renderBoard();
+    };
+    capSvg.addEventListener('click', (e) => toggleBarType(e.target.closest('.bar-group')));
+    capSvg.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const barEl = e.target.closest('.bar-group');
+        if (barEl) {
+          e.preventDefault();
+          toggleBarType(barEl);
+        }
       }
     });
 

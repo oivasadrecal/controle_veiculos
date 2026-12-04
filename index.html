@@ -197,6 +197,43 @@
         </div>
       </section>
 
+      <!-- Painel Gráfico: Estado Atual & Capacidade Operacional -->
+      <section class="charts-dashboard" aria-label="Gráficos de disponibilidade e capacidade operacional da frota">
+        <div class="chart-panel chart-panel-donut">
+          <h2 class="chart-title">Estado Atual - OTNB-CX</h2>
+          <div class="donut-stage" id="donut-chart-stage">
+            <svg id="donut-chart-svg" viewBox="0 0 220 220" class="donut-svg" role="img" aria-label="Percentual da frota disponível e indisponível"></svg>
+            <div class="donut-center">
+              <span class="donut-pct" id="donut-pct-value">0%</span>
+              <span class="donut-pct-label">Disponível</span>
+            </div>
+          </div>
+          <div class="donut-legend" role="group" aria-label="Filtrar por disponibilidade">
+            <button type="button" class="legend-btn" id="legend-available" data-avail-filter="available">
+              <span class="legend-dot legend-dot-green" aria-hidden="true"></span>
+              <span id="legend-available-text">Frota Disponível – 0% (0 veículos)</span>
+            </button>
+            <button type="button" class="legend-btn" id="legend-unavailable" data-avail-filter="maintenance">
+              <span class="legend-dot legend-dot-red" aria-hidden="true"></span>
+              <span id="legend-unavailable-text">Frota Indisponível – 0% (0 veículos)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="chart-panel chart-panel-bars">
+          <h2 class="chart-title">Capacidade Operacional da Frota</h2>
+          <p class="chart-subtitle">% de disponibilidade = Disponíveis ÷ Total cadastrado por tipo</p>
+          <p class="chart-hint" id="capacity-chart-hint">Clique em uma barra para ver o detalhamento</p>
+          <div class="bars-stage">
+            <svg id="capacity-chart-svg" viewBox="0 0 540 230" class="bars-svg" role="img" aria-label="Capacidade operacional por tipo de veículo"></svg>
+          </div>
+          <div class="bars-legend">
+            <span class="bars-legend-item"><span class="legend-sq legend-sq-green" aria-hidden="true"></span>Disponíveis</span>
+            <span class="bars-legend-item"><span class="legend-sq legend-sq-red" aria-hidden="true"></span>Indisponíveis</span>
+          </div>
+        </div>
+      </section>
+
       <!-- Barra de Busca e Filtros -->
       <section class="toolbar" aria-label="Busca e filtros">
         <div class="search-box">
@@ -339,9 +376,18 @@
               <input type="text" id="field-modelo" placeholder="Ex: VW Delivery Cesto Aéreo" maxlength="80">
             </div>
             <div class="form-field">
-              <label for="field-unidade">Base / Unidade</label>
-              <input type="text" id="field-unidade" placeholder="Ex: Base Norte" maxlength="60">
+              <label for="field-tipo-veiculo">Tipo de veículo</label>
+              <select id="field-tipo-veiculo">
+                <option value="Caminhão">Caminhão</option>
+                <option value="Picape">Picape</option>
+                <option value="Outro">Outro</option>
+              </select>
             </div>
+          </div>
+
+          <div class="form-field">
+            <label for="field-unidade">Base / Unidade</label>
+            <input type="text" id="field-unidade" placeholder="Ex: Base Norte" maxlength="60">
           </div>
 
           <label id="maintenance-toggle-card" class="maintenance-toggle">
