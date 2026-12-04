@@ -1400,7 +1400,7 @@
       : `Exibindo ${rows.length} de ${state.vehicles.length} viaturas`;
 
     // Render Desktop Table
-    const renderOpBadge = (opStatus) => {
+    const renderOpBadge = (opStatus, isDesequipada) => {
       if (opStatus === 'recolhido') {
         return `
           <span class="maintenance-badge">
@@ -1419,12 +1419,22 @@
             Em manutenção · Oficina móvel
           </span>`;
       }
+      if (isDesequipada) {
+        return `
+          <span class="desequipada-badge">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            Viatura desequipada
+          </span>`;
+      }
       return '';
     };
 
     tbody.innerHTML = rows.map(({ vehicle, evals, overallStatus }) => {
       const plateFormatted = formatPlate(vehicle.placa);
       const opStatus = getVehicleOperationalStatus(vehicle);
+      const isDesequipada = isTruthyFlag(vehicle.desequipada);
       const inMaint = opStatus !== 'pronto';
       return `
         <tr class="row-${overallStatus}${inMaint ? ' row-maintenance' : ''}">
@@ -1436,7 +1446,7 @@
                 <span class="mercosul-plate-code">${esc(plateFormatted)}</span>
               </span>
             </div>
-            ${renderOpBadge(opStatus)}
+            ${renderOpBadge(opStatus, isDesequipada)}
             <div class="vehicle-meta">
               ${vehicle.modelo ? `<span>${esc(vehicle.modelo)}</span>` : ''}
               ${vehicle.unidade ? `<span class="vehicle-unidade">${esc(vehicle.unidade)}</span>` : ''}
@@ -1464,6 +1474,7 @@
     cardsWrap.innerHTML = rows.map(({ vehicle, evals, overallStatus }) => {
       const plateFormatted = formatPlate(vehicle.placa);
       const opStatus = getVehicleOperationalStatus(vehicle);
+      const isDesequipada = isTruthyFlag(vehicle.desequipada);
       const inMaint = opStatus !== 'pronto';
       const sysRows = SYSTEMS.map((sys) => {
         const ev = evals[sys.key];
@@ -1487,7 +1498,7 @@
           <div class="card-head">
             <div>
               <div class="vehicle-prefixo">${esc(vehicle.prefixo || 'Sem prefixo')}</div>
-              ${renderOpBadge(opStatus)}
+              ${renderOpBadge(opStatus, isDesequipada)}
               <div class="vehicle-meta">
                 ${vehicle.modelo ? `<span>${esc(vehicle.modelo)}</span>` : ''}
                 ${vehicle.unidade ? `<span class="vehicle-unidade">${esc(vehicle.unidade)}</span>` : ''}
