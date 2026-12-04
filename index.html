@@ -197,6 +197,70 @@
         </div>
       </section>
 
+      <!-- Cards de Situação Operacional (acima dos gráficos) -->
+      <section class="ops-kpi-grid" aria-label="Resumo operacional da frota">
+        <button type="button" class="ops-card ops-card-green" id="ops-card-pronto" data-ops-filter="pronto" aria-pressed="false">
+          <div class="ops-card-head">
+            <span class="ops-card-title">Prontos para Uso</span>
+            <span class="ops-info-icon" title="Veículos operacionais em boa condição (exclui Mobi)" aria-hidden="true">i</span>
+          </div>
+          <div class="ops-card-main">
+            <div class="ops-card-numbers">
+              <span class="ops-card-value" id="ops-count-pronto">0</span>
+              <span class="ops-card-sub">Veículos em boa condição</span>
+              <span class="ops-card-extra" id="ops-count-desequipadas" hidden>↳ 0 desequipadas</span>
+            </div>
+            <div class="ops-card-icon" aria-hidden="true">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </div>
+          </div>
+        </button>
+
+        <button type="button" class="ops-card ops-card-amber" id="ops-card-manutencao" data-ops-filter="manutencao" aria-pressed="false">
+          <div class="ops-card-head">
+            <span class="ops-card-title">Em Manutenção</span>
+            <span class="ops-info-icon" title="Veículos aguardando Oficina Móvel (exclui Mobi)" aria-hidden="true">i</span>
+          </div>
+          <div class="ops-card-main">
+            <div class="ops-card-numbers">
+              <span class="ops-card-value" id="ops-count-manutencao">0</span>
+              <span class="ops-card-sub">Aguardando Oficina Móvel</span>
+            </div>
+            <div class="ops-card-icon" aria-hidden="true">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+            </div>
+          </div>
+        </button>
+
+        <button type="button" class="ops-card ops-card-red" id="ops-card-recolhido" data-ops-filter="recolhido" aria-pressed="false">
+          <div class="ops-card-head">
+            <span class="ops-card-title">Recolhidos</span>
+            <span class="ops-info-icon" title="Veículos recolhidos na oficina externa (exclui Mobi)" aria-hidden="true">i</span>
+          </div>
+          <div class="ops-card-main">
+            <div class="ops-card-numbers">
+              <span class="ops-card-value" id="ops-count-recolhido">0</span>
+              <span class="ops-card-sub">Na oficina externa</span>
+            </div>
+            <div class="ops-card-icon" aria-hidden="true">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="1" y="3" width="15" height="13" rx="2" />
+                <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
+                <circle cx="5.5" cy="18.5" r="2.5" />
+                <circle cx="18.5" cy="18.5" r="2.5" />
+              </svg>
+            </div>
+          </div>
+        </button>
+      </section>
+
       <!-- Painel Gráfico: Estado Atual & Capacidade Operacional -->
       <section class="charts-dashboard" aria-label="Gráficos de disponibilidade e capacidade operacional da frota">
         <div class="chart-panel chart-panel-donut">
@@ -391,13 +455,20 @@
             <input type="text" id="field-unidade" placeholder="Ex: Base Norte" maxlength="60">
           </div>
 
-          <label id="maintenance-toggle-card" class="maintenance-toggle">
-            <input type="checkbox" id="field-em-manutencao">
-            <div class="maintenance-toggle-text">
-              <strong>Viatura em manutenção</strong>
-              <span>Destaca todo o layout da viatura em vermelho suave no painel.</span>
+          <div id="maintenance-toggle-card" class="ops-status-box">
+            <div class="form-field">
+              <label for="field-situacao-operacional">Situação operacional da viatura</label>
+              <select id="field-situacao-operacional">
+                <option value="pronto">Pronto para Uso (em boa condição)</option>
+                <option value="manutencao">Em Manutenção (Aguardando Oficina Móvel)</option>
+                <option value="recolhido">Recolhido (Na oficina externa)</option>
+              </select>
             </div>
-          </label>
+            <label id="desequipada-wrap" class="desequipada-check">
+              <input type="checkbox" id="field-desequipada">
+              <span>Viatura desequipada (conta no detalhe de Prontos para Uso)</span>
+            </label>
+          </div>
         </fieldset>
 
         <fieldset class="form-section">

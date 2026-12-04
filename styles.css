@@ -622,6 +622,162 @@ button {
 .metric-dot-amber { color: var(--signal-amber); }
 .metric-dot-green { color: var(--signal-green); }
 
+/* ---------- Cards de Situação Operacional (Prontos / Manutenção / Recolhidos) ---------- */
+.ops-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ops-card {
+  border: 2px solid transparent;
+  border-radius: var(--radius-lg);
+  padding: 16px 20px 18px;
+  color: #FFFFFF;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.ops-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.ops-card.is-active {
+  border-color: var(--ink-primary);
+  box-shadow: 0 0 0 3px rgba(20, 27, 36, 0.18);
+}
+
+.ops-card-green {
+  background: linear-gradient(135deg, #00B85C 0%, #00A14E 100%);
+}
+
+.ops-card-amber {
+  background: linear-gradient(135deg, #E0A826 0%, #C78D18 100%);
+}
+
+.ops-card-red {
+  background: linear-gradient(135deg, #F03E47 0%, #DB2A34 100%);
+}
+
+.ops-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ops-card-title {
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.ops-info-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  flex-shrink: 0;
+}
+
+.ops-card-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ops-card-numbers {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ops-card-value {
+  font-family: var(--font-display);
+  font-size: 2.15rem;
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: #FFFFFF;
+}
+
+.ops-card-sub {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+  margin-top: 4px;
+}
+
+.ops-card-extra {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.96);
+  margin-top: 2px;
+}
+
+.ops-card-extra[hidden] {
+  display: none;
+}
+
+.ops-card-icon {
+  color: rgba(255, 255, 255, 0.88);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* Caixa de Situação Operacional no formulário */
+.ops-status-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-light);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ops-status-box.is-active {
+  background: #FBCBCB;
+  border-color: #DC2626;
+}
+
+.ops-status-box.is-active label {
+  color: #7F1D1D;
+}
+
+.desequipada-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.desequipada-check[hidden] {
+  display: none;
+}
+
+.desequipada-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand-navy);
+}
+
 /* ---------- Painel Gráfico (Estado Atual + Capacidade Operacional) ---------- */
 .charts-dashboard {
   background: var(--bg-surface);
@@ -1942,6 +2098,10 @@ button {
 
 /* ---------- Responsividade ---------- */
 @media (max-width: 960px) {
+  .ops-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
   .charts-dashboard {
     grid-template-columns: 1fr;
     gap: 22px;
@@ -2138,6 +2298,8 @@ button {
   }
 
   .semaphore-console,
+  .ops-kpi-grid,
+  .ops-card,
   .charts-dashboard {
     box-shadow: none;
     break-inside: avoid;
