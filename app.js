@@ -279,24 +279,46 @@
     return normalizeOperationalStatus('', val) !== 'pronto';
   }
 
-  function normalizeVehicleType(rawType, modeloFallback = '') {
-    const t = String(rawType || '').trim().toLowerCase();
-    const m = String(modeloFallback || '').trim().toLowerCase();
+  function stripAccentsLower(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
 
+  function normalizeVehicleType(rawType, modeloFallback = '') {
+    const t = stripAccentsLower(rawType);
+    const m = stripAccentsLower(modeloFallback);
+
+    // Excluídos da frota operacional de Cesto Aéreo / Picapes
     if (/\bmobi\b/.test(t) || /\bmobi\b/.test(m)) return 'Mobi';
+    if (/\bfiorino\b/.test(t) || /\bfiorino\b/.test(m)) return 'Fiorino';
+
+    // Caminhões operacionais: somente Cesto aéreo, Cesto aéreo simples, Cesto aéreo 4x4
+    if (/cesto\s*aereo(\s*(simples|4x4))?/.test(m) || /cesto\s*aereo/.test(t)) {
+      return 'Caminhão';
+    }
+
+    // Picapes: Hilux, S10 / S-10, Ranger (ou tipo Picape)
     if (
       /picape|pick-?up|caminhonete/.test(t) ||
-      /picape|pick-?up|caminhonete|ranger|hilux|\bs[-\s]?10\b|strada|saveiro|l200|triton|amarok|frontier|toro|montana|oroch/.test(m)
+      /\b(hilux|s[-\s]?10|ranger|picape|pick-?up|caminhonete)\b/.test(m)
     ) {
       return 'Picape';
     }
-    if (/outro/.test(t)) return 'Outro';
-    return 'Caminhão';
+
+    // Se o modelo não foi preenchido mas o usuário selecionou Caminhão explicitamente
+    if (!m && /caminh/.test(t)) {
+      return 'Caminhão';
+    }
+
+    return 'Outro';
   }
 
   function isExcludedFromOperationalCapacity(vehicle) {
     const tipo = normalizeVehicleType(vehicle.tipo_veiculo, vehicle.modelo);
-    return tipo === 'Mobi';
+    return tipo !== 'Caminhão' && tipo !== 'Picape';
   }
 
   function firestoreBaseDocRoot() {
@@ -1227,7 +1249,7 @@
 
     const hintEl = document.getElementById('capacity-chart-hint');
     if (state.vehicleTypeFilter === 'operacional') {
-      hintEl.textContent = 'Filtrando: Caminhões e Picapes (sem Mobi)';
+      hintEl.textContent = 'Filtrando: Caminhões (Cesto aéreo) e Picapes (sem Mobi/Fiorino)';
     } else if (state.vehicleTypeFilter !== 'all') {
       hintEl.textContent = `Filtrando: ${state.vehicleTypeFilter} (clique novamente na barra para mostrar todos)`;
     } else {
