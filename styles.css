@@ -759,7 +759,17 @@ button {
   color: #7F1D1D;
 }
 
-.desequipada-check {
+.ops-status-box.is-reserva {
+  background: #E9D5FF;
+  border-color: #7C3AED;
+}
+
+.ops-status-box.is-reserva label {
+  color: #4C1D95;
+}
+
+.desequipada-check,
+.reserva-check {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -776,6 +786,12 @@ button {
   width: 16px;
   height: 16px;
   accent-color: var(--brand-navy);
+}
+
+.reserva-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #7C3AED;
 }
 
 /* ---------- Painel Gráfico (Estado Atual + Capacidade Operacional) ---------- */
@@ -1313,6 +1329,66 @@ button {
   text-transform: uppercase;
 }
 
+/* Destaque total de viatura reserva (roxo suave, alta legibilidade) */
+.fleet-table tbody tr.row-reserva {
+  background-color: #E9D5FF;
+  border-bottom-color: #C4B5FD;
+}
+
+.fleet-table tbody tr.row-reserva:hover {
+  background-color: #DEC2FF;
+}
+
+.fleet-table tbody tr.row-reserva td:first-child {
+  border-left-color: #7C3AED;
+}
+
+.fleet-table tbody tr.row-reserva .vehicle-meta,
+.fleet-table tbody tr.row-reserva .vehicle-unidade,
+.fleet-table tbody tr.row-reserva .sys-laudo {
+  color: #4C1D95;
+}
+
+.fleet-table tbody tr.row-reserva .vehicle-obs-badge {
+  background: rgba(255, 255, 255, 0.74);
+  color: #4C1D95;
+}
+
+.fleet-table tbody tr.row-reserva .quick-renew-btn {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: #C4B5FD;
+  color: #4C1D95;
+}
+
+.fleet-table tbody tr.row-reserva .quick-renew-btn:hover {
+  background: #FFFFFF;
+  border-color: #7C3AED;
+  color: #5B21B6;
+}
+
+.reserva-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #7C3AED;
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.op-badges-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
 .maintenance-toggle {
   display: flex;
   align-items: flex-start;
@@ -1598,6 +1674,32 @@ button {
 .vehicle-card.row-maintenance .vehicle-obs-badge {
   background: rgba(255, 255, 255, 0.72);
   color: #6E1818;
+}
+
+.vehicle-card.row-reserva {
+  background-color: #E9D5FF;
+  border-color: #C4B5FD;
+  border-left-color: #7C3AED;
+}
+
+.vehicle-card.row-reserva .card-systems,
+.vehicle-card.row-reserva .card-foot {
+  border-top-color: #C4B5FD;
+}
+
+.vehicle-card.row-reserva .card-sys-row {
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid #D8B4FE;
+}
+
+.vehicle-card.row-reserva .vehicle-meta,
+.vehicle-card.row-reserva .vehicle-unidade {
+  color: #4C1D95;
+}
+
+.vehicle-card.row-reserva .vehicle-obs-badge {
+  background: rgba(255, 255, 255, 0.74);
+  color: #4C1D95;
 }
 
 .card-head {
@@ -2329,8 +2431,10 @@ button {
   }
 
   .fleet-table tbody tr.row-maintenance,
+  .fleet-table tbody tr.row-reserva,
   .maintenance-badge,
-  .desequipada-badge {
+  .desequipada-badge,
+  .reserva-badge {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

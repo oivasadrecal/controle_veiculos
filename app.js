@@ -240,7 +240,7 @@
   // ---------- Firebase Firestore via API REST Oficial (HTTP padrão, sem bloqueio WebChannel) ----------
   const VEHICLE_FIELDS = [
     'id', 'prefixo', 'placa', 'modelo', 'tipo_veiculo', 'unidade',
-    'em_manutencao', 'situacao_operacional', 'desequipada',
+    'em_manutencao', 'situacao_operacional', 'desequipada', 'reserva',
     'dieletrico_vencimento', 'dieletrico_laudo',
     'tacografo_vencimento', 'tacografo_laudo',
     'acustico_vencimento', 'acustico_laudo',
@@ -370,6 +370,7 @@
       situacao_operacional: sitOp,
       em_manutencao: sitOp !== 'pronto',
       desequipada: isTruthyFlag(readFirestoreField(f.desequipada)),
+      reserva: isTruthyFlag(readFirestoreField(f.reserva)),
       dieletrico_vencimento: normalizeFlexibleDate(readFirestoreField(f.dieletrico_vencimento)),
       dieletrico_laudo: readFirestoreField(f.dieletrico_laudo).trim(),
       tacografo_vencimento: normalizeFlexibleDate(readFirestoreField(f.tacografo_vencimento)),
@@ -739,6 +740,8 @@
         map.situacao_operacional = idx;
       } else if (map.desequipada === undefined && /desequipad/.test(h)) {
         map.desequipada = idx;
+      } else if (map.reserva === undefined && /reserv/.test(h)) {
+        map.reserva = idx;
       } else if (map.em_manutencao === undefined && /manutenc/.test(h)) {
         map.em_manutencao = idx;
       } else if (map.observacoes === undefined && /(obs|observac)/.test(h)) {
@@ -859,6 +862,7 @@
         situacao_operacional: normalizeOperationalStatus(get('situacao_operacional'), get('em_manutencao')),
         em_manutencao: normalizeOperationalStatus(get('situacao_operacional'), get('em_manutencao')) !== 'pronto',
         desequipada: isTruthyFlag(get('desequipada')),
+        reserva: isTruthyFlag(get('reserva')),
         dieletrico_vencimento: normalizeFlexibleDate(get('dieletrico_vencimento')),
         dieletrico_laudo: get('dieletrico_laudo'),
         tacografo_vencimento: normalizeFlexibleDate(get('tacografo_vencimento')),
@@ -1298,7 +1302,8 @@
           vehicle.tacografo_laudo,
           vehicle.acustico_laudo,
           vehicle.observacoes,
-          opSearchText
+          opSearchText,
+          isTruthyFlag(vehicle.reserva) ? 'reserva viatura reserva' : ''
         ].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
@@ -1427,44 +1432,54 @@
       : `Exibindo ${rows.length} de ${state.vehicles.length} viaturas`;
 
     // Render Desktop Table
-    const renderOpBadge = (opStatus, isDesequipada) => {
+    const renderOpBadge = (opStatus, isDesequipada, isReserva) => {
+      const badges = [];
+      if (isReserva) {
+        badges.push(`
+          <span class="reserva-badge">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+            </svg>
+            Viatura reserva
+          </span>`);
+      }
       if (opStatus === 'recolhido') {
-        return `
+        badges.push(`
           <span class="maintenance-badge">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
             </svg>
             Recolhido · Oficina externa
-          </span>`;
-      }
-      if (opStatus === 'manutencao') {
-        return `
+          </span>`);
+      } else if (opStatus === 'manutencao') {
+        badges.push(`
           <span class="maintenance-badge">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
             </svg>
             Em manutenção · Oficina móvel
-          </span>`;
-      }
-      if (isDesequipada) {
-        return `
+          </span>`);
+      } else if (isDesequipada) {
+        badges.push(`
           <span class="desequipada-badge">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
             </svg>
             Viatura desequipada
-          </span>`;
+          </span>`);
       }
-      return '';
+      return badges.length > 0 ? `<div class="op-badges-row">${badges.join('')}</div>` : '';
     };
 
     tbody.innerHTML = rows.map(({ vehicle, evals, overallStatus }) => {
       const plateFormatted = formatPlate(vehicle.placa);
       const opStatus = getVehicleOperationalStatus(vehicle);
       const isDesequipada = isTruthyFlag(vehicle.desequipada);
+      const isReserva = isTruthyFlag(vehicle.reserva);
       const inMaint = opStatus !== 'pronto';
+      const rowHighlightClass = inMaint ? ' row-maintenance' : (isReserva ? ' row-reserva' : '');
       return `
-        <tr class="row-${overallStatus}${inMaint ? ' row-maintenance' : ''}">
+        <tr class="row-${overallStatus}${rowHighlightClass}">
           <td>
             <div class="vehicle-id-top">
               <span class="vehicle-prefixo">${esc(vehicle.prefixo || 'Sem prefixo')}</span>
@@ -1473,7 +1488,7 @@
                 <span class="mercosul-plate-code">${esc(plateFormatted)}</span>
               </span>
             </div>
-            ${renderOpBadge(opStatus, isDesequipada)}
+            ${renderOpBadge(opStatus, isDesequipada, isReserva)}
             <div class="vehicle-meta">
               ${vehicle.modelo ? `<span>${esc(vehicle.modelo)}</span>` : ''}
               ${vehicle.unidade ? `<span class="vehicle-unidade">${esc(vehicle.unidade)}</span>` : ''}
@@ -1502,7 +1517,9 @@
       const plateFormatted = formatPlate(vehicle.placa);
       const opStatus = getVehicleOperationalStatus(vehicle);
       const isDesequipada = isTruthyFlag(vehicle.desequipada);
+      const isReserva = isTruthyFlag(vehicle.reserva);
       const inMaint = opStatus !== 'pronto';
+      const cardHighlightClass = inMaint ? ' row-maintenance' : (isReserva ? ' row-reserva' : '');
       const sysRows = SYSTEMS.map((sys) => {
         const ev = evals[sys.key];
         const laudo = vehicle[`${sys.key}_laudo`];
@@ -1521,11 +1538,11 @@
       }).join('');
 
       return `
-        <article class="vehicle-card row-${overallStatus}${inMaint ? ' row-maintenance' : ''}">
+        <article class="vehicle-card row-${overallStatus}${cardHighlightClass}">
           <div class="card-head">
             <div>
               <div class="vehicle-prefixo">${esc(vehicle.prefixo || 'Sem prefixo')}</div>
-              ${renderOpBadge(opStatus, isDesequipada)}
+              ${renderOpBadge(opStatus, isDesequipada, isReserva)}
               <div class="vehicle-meta">
                 ${vehicle.modelo ? `<span>${esc(vehicle.modelo)}</span>` : ''}
                 ${vehicle.unidade ? `<span class="vehicle-unidade">${esc(vehicle.unidade)}</span>` : ''}
@@ -1565,11 +1582,14 @@
 
   function updateMaintenanceToggleUI() {
     const sel = document.getElementById('field-situacao-operacional');
+    const reservaChk = document.getElementById('field-reserva');
     const card = document.getElementById('maintenance-toggle-card');
     const deseqWrap = document.getElementById('desequipada-wrap');
     if (sel && card) {
       const isUnavailable = sel.value !== 'pronto';
+      const isReserva = Boolean(reservaChk && reservaChk.checked);
       card.classList.toggle('is-active', isUnavailable);
+      card.classList.toggle('is-reserva', !isUnavailable && isReserva);
       if (deseqWrap) deseqWrap.hidden = isUnavailable;
     }
   }
@@ -1597,6 +1617,7 @@
       ? getVehicleOperationalStatus(vehicle)
       : 'pronto';
     document.getElementById('field-desequipada').checked = isEdit ? isTruthyFlag(vehicle.desequipada) : false;
+    document.getElementById('field-reserva').checked = isEdit ? isTruthyFlag(vehicle.reserva) : false;
     updateMaintenanceToggleUI();
     document.getElementById('field-dieletrico-realizacao').value = '';
     document.getElementById('field-dieletrico-venc').value = isEdit ? (vehicle.dieletrico_vencimento || '') : '';
@@ -1640,6 +1661,7 @@
       situacao_operacional: sitOp,
       em_manutencao: sitOp !== 'pronto',
       desequipada: sitOp === 'pronto' ? document.getElementById('field-desequipada').checked : false,
+      reserva: document.getElementById('field-reserva').checked,
       dieletrico_vencimento: document.getElementById('field-dieletrico-venc').value.trim(),
       dieletrico_laudo: document.getElementById('field-dieletrico-laudo').value.trim(),
       tacografo_vencimento: document.getElementById('field-tacografo-venc').value.trim(),
@@ -1933,6 +1955,7 @@
       'Tipo de Veículo',
       'Base / Unidade',
       'Situação Operacional',
+      'Viatura Reserva',
       'Status Geral',
       'Dielétrico - Vencimento',
       'Dielétrico - Situação',
@@ -1960,6 +1983,7 @@
           : getVehicleOperationalStatus(vehicle) === 'manutencao'
             ? 'Em Manutenção (Oficina móvel)'
             : (isTruthyFlag(vehicle.desequipada) ? 'Pronto para Uso (Desequipada)' : 'Pronto para Uso'),
+        isTruthyFlag(vehicle.reserva) ? 'Sim' : 'Não',
         statusLabelBR(overallStatus),
         vehicle.dieletrico_vencimento ? formatDateBR(vehicle.dieletrico_vencimento) : '',
         evals.dieletrico.pillText,
@@ -2223,6 +2247,7 @@
     });
     document.getElementById('vehicle-form').addEventListener('submit', handleSaveVehicle);
     document.getElementById('field-situacao-operacional').addEventListener('change', updateMaintenanceToggleUI);
+    document.getElementById('field-reserva').addEventListener('change', updateMaintenanceToggleUI);
 
     // Previews ao vivo e cálculo automático a partir da data de realização
     SYSTEMS.forEach((sys) => {
