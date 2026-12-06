@@ -551,7 +551,8 @@
     }
 
     const refreshBtn = document.getElementById('btn-refresh');
-    refreshBtn.classList.add('is-spinning');
+    const animateRefresh = showLoading || showSuccessToast;
+    if (animateRefresh) refreshBtn.classList.add('is-spinning');
 
     try {
       const list = await firestoreListVehicles();
@@ -570,10 +571,12 @@
       if (showLoading) {
         state.vehicles = normalizeVehicleList(loadLocalVehicles());
       }
-      showToast(state.connectionErrorDetail, 'error');
+      if (animateRefresh) {
+        showToast(state.connectionErrorDetail, 'error');
+      }
     } finally {
       state.loading = false;
-      refreshBtn.classList.remove('is-spinning');
+      if (animateRefresh) refreshBtn.classList.remove('is-spinning');
       renderAll();
     }
   }
@@ -581,12 +584,22 @@
   function initFirebase() {
     syncFromFirebase({ showLoading: true, showSuccessToast: false });
     if (autoSyncTimer) clearInterval(autoSyncTimer);
-    // Sincroniza automaticamente a cada 30 segundos em segundo plano
+    // Sincroniza automaticamente a cada 10s entre celular e computador
     autoSyncTimer = setInterval(() => {
       if (!state.saving && document.visibilityState === 'visible') {
         syncFromFirebase({ showLoading: false, showSuccessToast: false });
       }
-    }, 30000);
+    }, 10000);
+
+    // Sincroniza na hora ao voltar para a aba do site ou reabrir o app no celular
+    window.addEventListener('focus', () => {
+      if (!state.saving) syncFromFirebase({ showLoading: false, showSuccessToast: false });
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!state.saving && document.visibilityState === 'visible') {
+        syncFromFirebase({ showLoading: false, showSuccessToast: false });
+      }
+    });
   }
 
   function manualRefresh() {

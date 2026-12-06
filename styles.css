@@ -1677,9 +1677,9 @@ button {
 }
 
 .vehicle-card.row-reserva {
-  background-color: #E9D5FF;
-  border-color: #C4B5FD;
-  border-left-color: #7C3AED;
+  background-color: #E9D5FF !important;
+  border-color: #A855F7 !important;
+  border-left: 5px solid #7C3AED !important;
 }
 
 .vehicle-card.row-reserva .card-systems,
