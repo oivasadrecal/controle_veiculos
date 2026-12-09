@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Frota OTNB-CX">
-  <link rel="manifest" href="manifest.json?v=20261205-2">
+  <link rel="manifest" href="manifest.json?v=20261209">
   <link rel="icon" type="image/jpeg" href="imagem/cesto%20aereo.jpg">
   <link rel="apple-touch-icon" href="imagem/cesto%20aereo.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +20,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261205-2">
+  <link rel="stylesheet" href="styles.css?v=20261209">
 </head>
 
 <body>
@@ -205,103 +205,79 @@
         </div>
       </section>
 
-      <!-- Cards de Situação Operacional (acima dos gráficos) -->
-      <section class="ops-kpi-grid" aria-label="Resumo operacional da frota">
-        <button type="button" class="ops-card ops-card-green" id="ops-card-pronto" data-ops-filter="pronto" aria-pressed="false">
-          <div class="ops-card-head">
-            <span class="ops-card-title">Prontos para Uso</span>
-            <span class="ops-info-icon" title="Veículos operacionais em boa condição (exclui Mobi)" aria-hidden="true">i</span>
+      <!-- Painel Operacional (Visual Telemetria: Tacômetro + Matriz de Categorias) -->
+      <section class="telemetry-panel" aria-label="Painel operacional e capacidade da frota">
+        <!-- Coluna Esquerda: Cockpit Escuro com Tacômetro Semicircular + Status Operacionais -->
+        <div class="telemetry-cockpit">
+          <div class="cockpit-header">
+            <span class="cockpit-eyebrow">Disponibilidade · OTNB-CX</span>
+            <span class="cockpit-total-tag" id="cockpit-total-tag">0 viaturas</span>
           </div>
-          <div class="ops-card-main">
-            <div class="ops-card-numbers">
-              <span class="ops-card-value" id="ops-count-pronto">0</span>
-              <span class="ops-card-sub">Veículos em boa condição</span>
-              <span class="ops-card-extra" id="ops-count-desequipadas" hidden>↳ 0 desequipadas</span>
-            </div>
-            <div class="ops-card-icon" aria-hidden="true">
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <path d="m9 12 2 2 4-4" />
-              </svg>
-            </div>
-          </div>
-        </button>
 
-        <button type="button" class="ops-card ops-card-amber" id="ops-card-manutencao" data-ops-filter="manutencao" aria-pressed="false">
-          <div class="ops-card-head">
-            <span class="ops-card-title">Em Manutenção</span>
-            <span class="ops-info-icon" title="Veículos aguardando Oficina Móvel (exclui Mobi)" aria-hidden="true">i</span>
-          </div>
-          <div class="ops-card-main">
-            <div class="ops-card-numbers">
-              <span class="ops-card-value" id="ops-count-manutencao">0</span>
-              <span class="ops-card-sub">Aguardando Oficina Móvel</span>
-            </div>
-            <div class="ops-card-icon" aria-hidden="true">
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="12" />
-                <line x1="12" y1="16" x2="12.01" y2="16" />
-              </svg>
+          <div class="gauge-stage">
+            <svg id="gauge-chart-svg" viewBox="0 0 260 154" class="gauge-svg" role="img" aria-label="Medidor de disponibilidade operacional da frota"></svg>
+            <div class="gauge-readout">
+              <span class="gauge-pct" id="gauge-pct-value">0%</span>
+              <span class="gauge-label">Frota Disponível</span>
             </div>
           </div>
-        </button>
 
-        <button type="button" class="ops-card ops-card-red" id="ops-card-recolhido" data-ops-filter="recolhido" aria-pressed="false">
-          <div class="ops-card-head">
-            <span class="ops-card-title">Recolhidos</span>
-            <span class="ops-info-icon" title="Veículos recolhidos na oficina externa (exclui Mobi)" aria-hidden="true">i</span>
-          </div>
-          <div class="ops-card-main">
-            <div class="ops-card-numbers">
-              <span class="ops-card-value" id="ops-count-recolhido">0</span>
-              <span class="ops-card-sub">Na oficina externa</span>
-            </div>
-            <div class="ops-card-icon" aria-hidden="true">
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="1" y="3" width="15" height="13" rx="2" />
-                <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
-                <circle cx="5.5" cy="18.5" r="2.5" />
-                <circle cx="18.5" cy="18.5" r="2.5" />
-              </svg>
-            </div>
-          </div>
-        </button>
-      </section>
-
-      <!-- Painel Gráfico: Estado Atual & Capacidade Operacional -->
-      <section class="charts-dashboard" aria-label="Gráficos de disponibilidade e capacidade operacional da frota">
-        <div class="chart-panel chart-panel-donut">
-          <h2 class="chart-title">Estado Atual - OTNB-CX</h2>
-          <div class="donut-stage" id="donut-chart-stage">
-            <svg id="donut-chart-svg" viewBox="0 0 220 220" class="donut-svg" role="img" aria-label="Percentual da frota disponível e indisponível"></svg>
-            <div class="donut-center">
-              <span class="donut-pct" id="donut-pct-value">0%</span>
-              <span class="donut-pct-label">Disponível</span>
-            </div>
-          </div>
-          <div class="donut-legend" role="group" aria-label="Filtrar por disponibilidade">
-            <button type="button" class="legend-btn" id="legend-available" data-avail-filter="available">
-              <span class="legend-dot legend-dot-green" aria-hidden="true"></span>
-              <span id="legend-available-text">Frota Disponível – 0% (0 veículos)</span>
+          <div class="cockpit-summary-bar" role="group" aria-label="Filtrar por disponibilidade geral">
+            <button type="button" class="cockpit-pill" id="legend-available" data-avail-filter="available">
+              <span class="t-dot t-dot-green" aria-hidden="true"></span>
+              <span id="legend-available-text">Disponíveis: 0 (0%)</span>
             </button>
-            <button type="button" class="legend-btn" id="legend-unavailable" data-avail-filter="maintenance">
-              <span class="legend-dot legend-dot-red" aria-hidden="true"></span>
-              <span id="legend-unavailable-text">Frota Indisponível – 0% (0 veículos)</span>
+            <button type="button" class="cockpit-pill" id="legend-unavailable" data-avail-filter="maintenance">
+              <span class="t-dot t-dot-red" aria-hidden="true"></span>
+              <span id="legend-unavailable-text">Indisponíveis: 0 (0%)</span>
+            </button>
+          </div>
+
+          <div class="cockpit-metrics" role="group" aria-label="Filtrar por situação operacional">
+            <button type="button" class="metric-row metric-row-green" id="ops-card-pronto" data-ops-filter="pronto" aria-pressed="false">
+              <div class="metric-row-left">
+                <span class="metric-row-title">Prontos para Uso</span>
+                <span class="metric-row-sub">Em boa condição</span>
+                <span class="metric-row-extra" id="ops-count-desequipadas" hidden>↳ 0 desequipadas</span>
+              </div>
+              <span class="metric-row-val" id="ops-count-pronto">0</span>
+            </button>
+
+            <button type="button" class="metric-row metric-row-amber" id="ops-card-manutencao" data-ops-filter="manutencao" aria-pressed="false">
+              <div class="metric-row-left">
+                <span class="metric-row-title">Em Manutenção</span>
+                <span class="metric-row-sub">Aguardando Oficina Móvel</span>
+              </div>
+              <span class="metric-row-val" id="ops-count-manutencao">0</span>
+            </button>
+
+            <button type="button" class="metric-row metric-row-red" id="ops-card-recolhido" data-ops-filter="recolhido" aria-pressed="false">
+              <div class="metric-row-left">
+                <span class="metric-row-title">Recolhidos</span>
+                <span class="metric-row-sub">Na oficina externa</span>
+              </div>
+              <span class="metric-row-val" id="ops-count-recolhido">0</span>
             </button>
           </div>
         </div>
 
-        <div class="chart-panel chart-panel-bars">
-          <h2 class="chart-title">Capacidade Operacional da Frota</h2>
-          <p class="chart-subtitle">% de disponibilidade = Disponíveis ÷ Total por tipo (exclui Mobi e Fiorino)</p>
-          <p class="chart-hint" id="capacity-chart-hint">Clique em uma barra para ver o detalhamento</p>
-          <div class="bars-stage">
-            <svg id="capacity-chart-svg" viewBox="0 0 540 230" class="bars-svg" role="img" aria-label="Capacidade operacional por tipo de veículo"></svg>
+        <!-- Coluna Direita: Capacidade Operacional em Barras Horizontais + Matriz de Unidades -->
+        <div class="telemetry-capacity">
+          <div class="capacity-head">
+            <div>
+              <span class="eyebrow">Capacidade operacional da frota</span>
+              <h2 class="capacity-title">Distribuição por Categoria</h2>
+            </div>
+            <span class="capacity-note">Exclui Mobi e Fiorino</span>
           </div>
-          <div class="bars-legend">
-            <span class="bars-legend-item"><span class="legend-sq legend-sq-green" aria-hidden="true"></span>Disponíveis</span>
-            <span class="bars-legend-item"><span class="legend-sq legend-sq-red" aria-hidden="true"></span>Indisponíveis</span>
+          <p class="capacity-hint" id="capacity-chart-hint">Clique em uma categoria para filtrar as viaturas abaixo</p>
+
+          <div id="capacity-tracks" class="capacity-tracks" role="group" aria-label="Capacidade operacional por categoria"></div>
+
+          <div class="capacity-footer-legend">
+            <span class="cap-leg-item"><span class="unit-tile unit-pronto" aria-hidden="true"></span>Pronto para Uso</span>
+            <span class="cap-leg-item"><span class="unit-tile unit-manutencao" aria-hidden="true"></span>Oficina Móvel</span>
+            <span class="cap-leg-item"><span class="unit-tile unit-recolhido" aria-hidden="true"></span>Oficina Externa</span>
           </div>
         </div>
       </section>
@@ -744,8 +720,8 @@
   <!-- Região de Notificações (Toast) -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="config.js?v=20261205-2"></script>
-  <script src="app.js?v=20261205-2"></script>
+  <script src="config.js?v=20261209"></script>
+  <script src="app.js?v=20261209"></script>
 </body>
 
 </html>

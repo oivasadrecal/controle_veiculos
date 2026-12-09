@@ -1062,40 +1062,46 @@
     let recolhidoCount = 0;
 
     const buckets = {
-      'Caminhão': { available: 0, unavailable: 0 },
-      'Picape': { available: 0, unavailable: 0 }
+      'Caminhão': { pronto: 0, manutencao: 0, recolhido: 0, items: [] },
+      'Picape': { pronto: 0, manutencao: 0, recolhido: 0, items: [] }
     };
 
     for (const v of state.vehicles) {
-      // Veículos Mobi ficam fora da contagem dos cards operacionais e gráficos
+      // Veículos Mobi e Fiorino ficam fora da contagem do painel operacional
       if (isExcludedFromOperationalCapacity(v)) continue;
 
       const opStatus = getVehicleOperationalStatus(v);
-      const inMaint = opStatus !== 'pronto';
       const tipo = normalizeVehicleType(v.tipo_veiculo, v.modelo);
 
       if (!buckets[tipo]) {
-        buckets[tipo] = { available: 0, unavailable: 0 };
+        buckets[tipo] = { pronto: 0, manutencao: 0, recolhido: 0, items: [] };
       }
 
       if (opStatus === 'recolhido') {
         recolhidoCount++;
         unavailable++;
-        buckets[tipo].unavailable++;
+        buckets[tipo].recolhido++;
+        buckets[tipo].items.push({ prefixo: v.prefixo || v.placa || 'Viatura', status: 'recolhido', label: 'Recolhido (Oficina externa)' });
       } else if (opStatus === 'manutencao') {
         manutencaoCount++;
         unavailable++;
-        buckets[tipo].unavailable++;
+        buckets[tipo].manutencao++;
+        buckets[tipo].items.push({ prefixo: v.prefixo || v.placa || 'Viatura', status: 'manutencao', label: 'Em Manutenção (Oficina móvel)' });
       } else {
         prontoCount++;
         if (isTruthyFlag(v.desequipada)) desequipadasCount++;
         available++;
-        buckets[tipo].available++;
+        buckets[tipo].pronto++;
+        buckets[tipo].items.push({ prefixo: v.prefixo || v.placa || 'Viatura', status: 'pronto', label: 'Pronto para Uso' });
       }
-      void inMaint;
     }
 
-    // 0. Cards de Situação Operacional (acima dos gráficos)
+    const total = available + unavailable;
+    const availPct = total > 0 ? (available / total) * 100 : 0;
+    const unavailPct = total > 0 ? (unavailable / total) * 100 : 0;
+
+    // 1. Cockpit Escuro: Indicadores Operacionais
+    document.getElementById('cockpit-total-tag').textContent = `${total} ${total === 1 ? 'viatura' : 'viaturas'}`;
     document.getElementById('ops-count-pronto').textContent = prontoCount;
     document.getElementById('ops-count-manutencao').textContent = manutencaoCount;
     document.getElementById('ops-count-recolhido').textContent = recolhidoCount;
@@ -1114,163 +1120,140 @@
       card.setAttribute('aria-pressed', String(active));
     });
 
-    const total = available + unavailable;
-
-    // 1. Gráfico de Rosca (Estado Atual - OTNB-CX)
-    const availPct = total > 0 ? (available / total) * 100 : 0;
-    const unavailPct = total > 0 ? (unavailable / total) * 100 : 0;
-
-    const pctText = total > 0 ? `${availPct.toFixed(1)}%` : '0%';
-    const pctEl = document.getElementById('donut-pct-value');
-    pctEl.textContent = pctText;
+    const pctEl = document.getElementById('gauge-pct-value');
+    pctEl.textContent = total > 0 ? `${availPct.toFixed(1)}%` : '0%';
     pctEl.classList.toggle('is-low', total > 0 && availPct < 50);
 
     document.getElementById('legend-available-text').textContent =
-      `Frota Disponível – ${availPct.toFixed(1)}% (${available} ${available === 1 ? 'veículo' : 'veículos'})`;
+      `Disponíveis: ${available} (${availPct.toFixed(1)}%)`;
     document.getElementById('legend-unavailable-text').textContent =
-      `Frota Indisponível – ${unavailPct.toFixed(1)}% (${unavailable} ${unavailable === 1 ? 'veículo' : 'veículos'})`;
+      `Indisponíveis: ${unavailable} (${unavailPct.toFixed(1)}%)`;
 
     document.getElementById('legend-available').classList.toggle('is-active', state.availabilityFilter === 'available');
     document.getElementById('legend-unavailable').classList.toggle('is-active', state.availabilityFilter === 'maintenance');
 
-    const donutSvg = document.getElementById('donut-chart-svg');
-    const cx = 110;
-    const cy = 110;
-    const r = 78;
-    const strokeW = 30;
-    const circ = 2 * Math.PI * r;
+    // 2. Medidor Semicircular estilo Tacômetro (180°)
+    const gaugeSvg = document.getElementById('gauge-chart-svg');
+    const cx = 130;
+    const cy = 130;
+    const r = 94;
+    const arcLen = Math.PI * r;
+    const availArc = total > 0 ? (available / total) * arcLen : 0;
+    const unavailArc = total > 0 ? (unavailable / total) * arcLen : 0;
 
-    if (total === 0) {
-      donutSvg.innerHTML = `
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#E2E8F0" stroke-width="${strokeW}" />
-      `;
-    } else if (unavailable === 0) {
-      donutSvg.innerHTML = `
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#00B85C" stroke-width="${strokeW}" />
-      `;
-    } else if (available === 0) {
-      donutSvg.innerHTML = `
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#E5484D" stroke-width="${strokeW}" />
-      `;
-    } else {
-      const gap = 3.5;
-      const availLen = Math.max(0, (available / total) * circ - gap);
-      const unavailLen = Math.max(0, (unavailable / total) * circ - gap);
-      const unavailOffset = -((available / total) * circ);
-      // Começa na direita (0 deg) indo no sentido horário igual à imagem de referência: verde grande + fatia vermelha à direita/baixo
-      donutSvg.innerHTML = `
-        <g transform="rotate(0 ${cx} ${cy})">
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#E5484D" stroke-width="${strokeW}"
-            stroke-dasharray="${unavailLen.toFixed(2)} ${circ.toFixed(2)}"
-            stroke-dashoffset="0" />
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#00B85C" stroke-width="${strokeW}"
-            stroke-dasharray="${availLen.toFixed(2)} ${circ.toFixed(2)}"
-            stroke-dashoffset="${(-((unavailable / total) * circ)).toFixed(2)}" />
-        </g>
-      `;
-      void unavailOffset;
-    }
-
-    // 2. Gráfico de Barras Empilhadas (Capacidade Operacional da Frota)
-    const barTypes = ['Caminhão', 'Picape'];
-    if (buckets['Outro'] && (buckets['Outro'].available + buckets['Outro'].unavailable) > 0) {
-      barTypes.push('Outro');
-    }
-
-    const maxTotal = Math.max(
-      1,
-      ...barTypes.map((t) => buckets[t].available + buckets[t].unavailable)
-    );
-    // Escala limpa no eixo Y (4 divisões redondas, ex.: 0, 6, 12, 18, 24)
-    const rawStep = Math.ceil(maxTotal / 4);
-    const niceStep = rawStep <= 1 ? 1 : rawStep <= 2 ? 2 : rawStep <= 5 ? Math.ceil(rawStep / 2) * 2 : Math.ceil(rawStep / 6) * 6;
-    const yMax = Math.max(niceStep * 4, 4);
-
-    const svgW = 540;
-    const svgH = 230;
-    const padL = 58;
-    const padR = 20;
-    const padT = 28;
-    const padB = 34;
-    const plotW = svgW - padL - padR;
-    const plotH = svgH - padT - padB;
-
-    let gridHTML = '';
-    for (let i = 0; i <= 4; i++) {
-      const val = i * niceStep;
-      const y = padT + plotH - (val / yMax) * plotH;
-      gridHTML += `
-        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgW - padR}" y2="${y.toFixed(1)}"
-          stroke="${i === 0 ? '#94A3B8' : '#E2E8F0'}" stroke-width="${i === 0 ? 1.2 : 1}"
-          ${i > 0 ? 'stroke-dasharray="3 3"' : ''} />
-        <line x1="${padL - 5}" y1="${y.toFixed(1)}" x2="${padL}" y2="${y.toFixed(1)}" stroke="#94A3B8" stroke-width="1" />
-        <text x="${padL - 9}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748B" font-size="11" font-family="Plus Jakarta Sans, sans-serif">${val}</text>
-      `;
-    }
-
-    // Eixo Y vertical + rótulo rotacionado
-    gridHTML += `
-      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#94A3B8" stroke-width="1.2" />
-      <text x="16" y="${(padT + plotH / 2).toFixed(1)}" text-anchor="middle" fill="#64748B" font-size="11.5" font-weight="600"
-        font-family="Plus Jakarta Sans, sans-serif" transform="rotate(-90 16 ${(padT + plotH / 2).toFixed(1)})">Qtd. Veículos</text>
-    `;
-
-    const slotW = plotW / barTypes.length;
-    const barW = Math.min(136, slotW * 0.58);
-
-    let barsHTML = '';
-    barTypes.forEach((tipo, idx) => {
-      const b = buckets[tipo];
-      const sum = b.available + b.unavailable;
-      const pctAvail = sum > 0 ? Math.round((b.available / sum) * 100) : 0;
-
-      const x = padL + slotW * idx + (slotW - barW) / 2;
-      const availH = (b.available / yMax) * plotH;
-      const unavailH = (b.unavailable / yMax) * plotH;
-      const totalH = availH + unavailH;
-
-      const yAvail = padT + plotH - availH;
-      const yUnavail = padT + plotH - totalH;
-      const labelY = Math.max(15, yUnavail - 7);
-
-      const isSelected = state.vehicleTypeFilter === tipo;
-      const isDimmed = state.vehicleTypeFilter !== 'all' && state.vehicleTypeFilter !== 'operacional' && !isSelected;
-
-      const clipId = `bar-clip-${idx}`;
-      const labelText = sum > 0 ? `${pctAvail}% Disponível` : '0 veículos';
-
-      barsHTML += `
-        <g class="bar-group${isDimmed ? ' is-dimmed' : ''}" data-bar-type="${esc(tipo)}" tabindex="0" role="button"
-          aria-label="${esc(tipo)}: ${b.available} disponíveis, ${b.unavailable} indisponíveis (${pctAvail}% disponível)">
-          <title>${esc(tipo)}: ${b.available} disponível(is), ${b.unavailable} indisponível(is) de ${sum} (${pctAvail}%)</title>
-          <defs>
-            <clipPath id="${clipId}">
-              <rect x="${x.toFixed(1)}" y="${yUnavail.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, totalH).toFixed(1)}" rx="4" ry="4" />
-            </clipPath>
-          </defs>
-          ${totalH > 0 ? `
-            <g clip-path="url(#${clipId})">
-              ${availH > 0 ? `<rect x="${x.toFixed(1)}" y="${yAvail.toFixed(1)}" width="${barW.toFixed(1)}" height="${availH.toFixed(1)}" fill="#00B85C" />` : ''}
-              ${unavailH > 0 ? `<rect x="${x.toFixed(1)}" y="${yUnavail.toFixed(1)}" width="${barW.toFixed(1)}" height="${unavailH.toFixed(1)}" fill="#E5484D" />` : ''}
-            </g>
-          ` : ''}
-          ${isSelected ? `<rect x="${(x - 3).toFixed(1)}" y="${Math.max(padT, yUnavail - 3).toFixed(1)}" width="${(barW + 6).toFixed(1)}" height="${Math.max(6, totalH + 3).toFixed(1)}" fill="none" stroke="#1A3A5C" stroke-width="2" rx="6" />` : ''}
-          <text x="${(x + barW / 2).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="#141B24" font-size="12" font-weight="700" font-family="Space Grotesk, sans-serif">${labelText}</text>
-          <text x="${(x + barW / 2).toFixed(1)}" y="${(padT + plotH + 20).toFixed(1)}" text-anchor="middle" fill="${isSelected ? '#1A3A5C' : '#475569'}" font-size="12.5" font-weight="${isSelected ? '700' : '600'}" font-family="Plus Jakarta Sans, sans-serif">${esc(tipo)}</text>
-        </g>
-      `;
+    let ticksHTML = '';
+    [0, 25, 50, 75, 100].forEach((mark) => {
+      const rad = Math.PI * (1 - mark / 100);
+      const x1 = cx + (r + 14) * Math.cos(rad);
+      const y1 = cy - (r + 14) * Math.sin(rad);
+      const x2 = cx + (r + 20) * Math.cos(rad);
+      const y2 = cy - (r + 20) * Math.sin(rad);
+      ticksHTML += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(148,163,184,0.45)" stroke-width="1.5" stroke-linecap="round" />`;
     });
 
-    const barSvg = document.getElementById('capacity-chart-svg');
-    barSvg.innerHTML = gridHTML + barsHTML;
+    let pointerHTML = '';
+    if (total > 0) {
+      const pRad = Math.PI * (1 - availPct / 100);
+      const px = cx + r * Math.cos(pRad);
+      const py = cy - r * Math.sin(pRad);
+      pointerHTML = `
+        <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="7" fill="#0F1D2E" stroke="#FFFFFF" stroke-width="3" />
+      `;
+    }
+
+    gaugeSvg.innerHTML = `
+      ${ticksHTML}
+      <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="#22364E" stroke-width="20" stroke-linecap="round" />
+      ${unavailArc > 0 ? `
+        <path d="M ${cx + r} ${cy} A ${r} ${r} 0 0 0 ${cx - r} ${cy}" fill="none" stroke="#EF4444" stroke-width="20" stroke-linecap="butt"
+          stroke-dasharray="${unavailArc.toFixed(2)} ${arcLen.toFixed(2)}" />
+      ` : ''}
+      ${availArc > 0 ? `
+        <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="#10B981" stroke-width="20" stroke-linecap="round"
+          stroke-dasharray="${availArc.toFixed(2)} ${arcLen.toFixed(2)}" />
+      ` : ''}
+      ${pointerHTML}
+      <text x="20" y="148" fill="#64748B" font-size="10" font-family="JetBrains Mono, monospace">0%</text>
+      <text x="220" y="148" fill="#64748B" font-size="10" font-family="JetBrains Mono, monospace">100%</text>
+    `;
+
+    // 3. Barras Horizontais + Matriz Visual de Unidades por Categoria
+    const categories = [
+      {
+        key: 'Caminhão',
+        title: 'Caminhão · Cesto Aéreo',
+        sub: 'Cesto aéreo, simples e 4x4',
+        icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>'
+      },
+      {
+        key: 'Picape',
+        title: 'Picape',
+        sub: 'Hilux, S10 e Ranger',
+        icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h10l2-4h4l2 4v5h-2"/><path d="M3 12v5h2"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/><path d="M9 17.5h6"/></svg>'
+      }
+    ];
+
+    const tracksEl = document.getElementById('capacity-tracks');
+    tracksEl.innerHTML = categories.map((cat) => {
+      const b = buckets[cat.key] || { pronto: 0, manutencao: 0, recolhido: 0, items: [] };
+      const sum = b.pronto + b.manutencao + b.recolhido;
+      const pctAvail = sum > 0 ? Math.round((b.pronto / sum) * 100) : 0;
+
+      const wPronto = sum > 0 ? (b.pronto / sum) * 100 : 0;
+      const wManut = sum > 0 ? (b.manutencao / sum) * 100 : 0;
+      const wRecolh = sum > 0 ? (b.recolhido / sum) * 100 : 0;
+
+      const isSelected = state.vehicleTypeFilter === cat.key;
+      const isDimmed = state.vehicleTypeFilter !== 'all' && state.vehicleTypeFilter !== 'operacional' && !isSelected;
+
+      // Ordena quadradinhos: verdes (prontos), amarelos (oficina móvel), vermelhos (recolhidos)
+      const orderRank = { pronto: 0, manutencao: 1, recolhido: 2 };
+      const sortedUnits = [...b.items].sort((a, c) => orderRank[a.status] - orderRank[c.status]);
+      const unitsHTML = sortedUnits.length > 0
+        ? sortedUnits.map((u) => `<span class="unit-tile unit-${u.status}" title="${esc(u.prefixo)} · ${esc(u.label)}"></span>`).join('')
+        : `<span class="cat-sub">Nenhuma viatura cadastrada nesta categoria</span>`;
+
+      const indisponiveis = b.manutencao + b.recolhido;
+      return `
+        <button type="button" class="cat-track-card${isSelected ? ' is-selected' : ''}${isDimmed ? ' is-dimmed' : ''}" data-bar-type="${esc(cat.key)}" aria-pressed="${String(isSelected)}">
+          <div class="cat-track-top">
+            <div class="cat-track-id">
+              <span class="cat-icon-box" aria-hidden="true">${cat.icon}</span>
+              <div>
+                <span class="cat-name">${esc(cat.title)}</span>
+                <span class="cat-sub">${esc(cat.sub)}</span>
+              </div>
+            </div>
+            <div class="cat-track-pct-wrap">
+              <span class="cat-pct${sum > 0 && pctAvail < 50 ? ' is-low' : ''}">${sum > 0 ? `${pctAvail}%` : '0%'}</span>
+              <span class="cat-frac">${b.pronto} / ${sum} prontos</span>
+            </div>
+          </div>
+
+          <div class="cat-meter" aria-hidden="true">
+            ${wPronto > 0 ? `<div class="cat-meter-seg cat-meter-pronto" style="width:${wPronto.toFixed(1)}%"></div>` : ''}
+            ${wManut > 0 ? `<div class="cat-meter-seg cat-meter-manutencao" style="width:${wManut.toFixed(1)}%"></div>` : ''}
+            ${wRecolh > 0 ? `<div class="cat-meter-seg cat-meter-recolhido" style="width:${wRecolh.toFixed(1)}%"></div>` : ''}
+          </div>
+
+          <div class="cat-units-grid" aria-label="Mapa de unidades ${esc(cat.title)}">${unitsHTML}</div>
+
+          <div class="cat-breakdown-line">
+            <span>${b.pronto} disponível(is)</span>
+            <span>·</span>
+            <span>${indisponiveis} indisponível(is)${indisponiveis > 0 ? ` (${b.manutencao} móvel, ${b.recolhido} externa)` : ''}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
 
     const hintEl = document.getElementById('capacity-chart-hint');
     if (state.vehicleTypeFilter === 'operacional') {
       hintEl.textContent = 'Filtrando: Caminhões (Cesto aéreo) e Picapes (sem Mobi/Fiorino)';
     } else if (state.vehicleTypeFilter !== 'all') {
-      hintEl.textContent = `Filtrando: ${state.vehicleTypeFilter} (clique novamente na barra para mostrar todos)`;
+      hintEl.textContent = `Filtrando: ${state.vehicleTypeFilter} (clique novamente no bloco para mostrar todos)`;
     } else {
-      hintEl.textContent = 'Clique em uma barra para ver o detalhamento';
+      hintEl.textContent = 'Clique em uma categoria para filtrar as viaturas abaixo';
     }
   }
 
@@ -2202,7 +2185,7 @@
       });
     });
 
-    const capSvg = document.getElementById('capacity-chart-svg');
+    const tracksContainer = document.getElementById('capacity-tracks');
     const toggleBarType = (barEl) => {
       if (!barEl) return;
       const tipo = barEl.dataset.barType;
@@ -2223,16 +2206,7 @@
       renderCharts();
       renderBoard();
     };
-    capSvg.addEventListener('click', (e) => toggleBarType(e.target.closest('.bar-group')));
-    capSvg.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        const barEl = e.target.closest('.bar-group');
-        if (barEl) {
-          e.preventDefault();
-          toggleBarType(barEl);
-        }
-      }
-    });
+    tracksContainer.addEventListener('click', (e) => toggleBarType(e.target.closest('[data-bar-type]')));
 
     // Delegação de ações na tabela e cards mobile
     document.querySelector('.fleet-board').addEventListener('click', (e) => {
