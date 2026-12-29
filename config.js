@@ -1,6 +1,11 @@
 /**
- * Configuração do Painel de Controle de Viaturas (OTNB-CX)
- * Banco de dados em tempo real: Firebase Firestore
+ * Configuração do Painel de Controle de Viaturas (Multi-Base Isolada)
+ * Banco de dados: Firebase Firestore (1 coleção exclusiva por base)
+ *
+ * Links de acesso por base:
+ * - OTNB-CX (padrão): ./  ou  ./?base=otnb-cx
+ * - OTNB-NI:          ./?base=otnb-ni
+ * - OTNB-QM:          ./?base=otnb-qm
  */
 window.FLEET_CONFIG = {
   // Configuração do seu projeto Firebase
@@ -13,7 +18,38 @@ window.FLEET_CONFIG = {
     appId: '1:100543743955:web:6e7f12c60c9104d2ec1126'
   },
 
-  // Nome da coleção no Firestore onde as viaturas ficam salvas
+  // Base padrão quando a URL não informa ?base=...
+  DEFAULT_BASE: 'otnb-cx',
+
+  // Bases cadastradas (cada uma com sua coleção totalmente isolada no Firestore)
+  BASES: {
+    'otnb-cx': {
+      code: 'OTNB-CX',
+      title: 'Controle de Vencimentos da Frota / OTNB-CX',
+      pageTitle: 'Controle de Vencimentos da Frota OTNB-CX — Dielétrico, Tacógrafo e Acústico',
+      collection: 'viaturas',
+      manifest: 'manifest.json?v=20261229',
+      aliases: ['cx', 'caxias', 'otnb-cx', 'otnb_cx']
+    },
+    'otnb-ni': {
+      code: 'OTNB-NI',
+      title: 'Controle de Vencimentos da Frota / OTNB-NI',
+      pageTitle: 'Controle de Vencimentos da Frota OTNB-NI — Dielétrico, Tacógrafo e Acústico',
+      collection: 'viaturas_otnb_ni',
+      manifest: 'manifest-otnb-ni.json?v=20261229',
+      aliases: ['ni', 'novaiguacu', 'nova-iguacu', 'otnb-ni', 'otnb_ni']
+    },
+    'otnb-qm': {
+      code: 'OTNB-QM',
+      title: 'Controle de Vencimentos da Frota / OTNB-QM',
+      pageTitle: 'Controle de Vencimentos da Frota OTNB-QM — Dielétrico, Tacógrafo e Acústico',
+      collection: 'viaturas_otnb_qm',
+      manifest: 'manifest-otnb-qm.json?v=20261229',
+      aliases: ['qm', 'queimados', 'otnb-qm', 'otnb_qm']
+    }
+  },
+
+  // Compatibilidade padrão (usada caso BASES não seja encontrada)
   FIRESTORE_COLLECTION: 'viaturas',
 
   // Quantidade de dias antes do vencimento para acender o alerta amarelo
@@ -26,6 +62,6 @@ window.FLEET_CONFIG = {
     acustico: 12     // 1 ano
   },
 
-  // Título exibido no cabeçalho do painel
+  // Título padrão exibido no cabeçalho do painel
   FLEET_TITLE: 'Controle de Vencimentos da Frota / OTNB-CX'
 };

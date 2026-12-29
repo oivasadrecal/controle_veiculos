@@ -31,16 +31,68 @@
   };
 
   let autoSyncTimer = null;
+  let activeBaseCache = null;
 
-  // ---------- Helpers de Configuração ----------
+  // ---------- Helpers de Configuração e Base Ativa (?base=...) ----------
+  function getActiveBase() {
+    if (activeBaseCache) return activeBaseCache;
+    const cfg = window.FLEET_CONFIG || {};
+    const bases = cfg.BASES || {};
+    const defaultKey = cfg.DEFAULT_BASE || 'otnb-cx';
+
+    const params = new URLSearchParams(window.location.search);
+    const rawParam = (params.get('base') || '').trim().toLowerCase();
+
+    let resolvedKey = defaultKey;
+    if (rawParam) {
+      if (bases[rawParam]) {
+        resolvedKey = rawParam;
+      } else {
+        for (const [key, info] of Object.entries(bases)) {
+          const aliases = Array.isArray(info.aliases) ? info.aliases : [];
+          if (aliases.includes(rawParam)) {
+            resolvedKey = key;
+            break;
+          }
+        }
+      }
+    }
+
+    const baseInfo = bases[resolvedKey] || {
+      code: 'OTNB-CX',
+      title: cfg.FLEET_TITLE || 'Controle de Vencimentos da Frota / OTNB-CX',
+      pageTitle: 'Controle de Vencimentos da Frota OTNB-CX — Dielétrico, Tacógrafo e Acústico',
+      collection: cfg.FIRESTORE_COLLECTION || 'viaturas'
+    };
+
+    activeBaseCache = {
+      key: resolvedKey,
+      code: baseInfo.code || 'OTNB-CX',
+      title: baseInfo.title || cfg.FLEET_TITLE || 'Controle de Vencimentos da Frota',
+      pageTitle: baseInfo.pageTitle || baseInfo.title || 'Controle de Vencimentos da Frota',
+      collection: (baseInfo.collection || cfg.FIRESTORE_COLLECTION || 'viaturas').trim()
+    };
+    return activeBaseCache;
+  }
+
+  function getLocalVehiclesStorageKey() {
+    const base = getActiveBase();
+    // Mantém a chave original para OTNB-CX e isola completamente o cache das demais bases
+    return base.key === 'otnb-cx' ? STORAGE_KEYS.LOCAL_VEHICLES : `controle_veiculos_local_${base.key}`;
+  }
+
+  function getAlertDaysStorageKey() {
+    const base = getActiveBase();
+    return base.key === 'otnb-cx' ? STORAGE_KEYS.ALERT_DAYS : `controle_veiculos_alert_days_${base.key}`;
+  }
+
   function getFirebaseConfig() {
     const cfg = window.FLEET_CONFIG || {};
     return cfg.FIREBASE_CONFIG && cfg.FIREBASE_CONFIG.projectId ? cfg.FIREBASE_CONFIG : null;
   }
 
   function getCollectionName() {
-    const cfg = window.FLEET_CONFIG || {};
-    return (cfg.FIRESTORE_COLLECTION || 'viaturas').trim();
+    return getActiveBase().collection;
   }
 
   function hasFirebaseConfigured() {
@@ -49,7 +101,7 @@
   }
 
   function getAlertDays() {
-    const stored = parseInt(localStorage.getItem(STORAGE_KEYS.ALERT_DAYS) || '', 10);
+    const stored = parseInt(localStorage.getItem(getAlertDaysStorageKey()) || '', 10);
     if (!Number.isNaN(stored) && stored >= 1 && stored <= 180) return stored;
     const fromConfig = window.FLEET_CONFIG && Number(window.FLEET_CONFIG.ALERT_DAYS);
     return fromConfig && fromConfig >= 1 ? fromConfig : 15;
@@ -213,10 +265,10 @@
     return { evals, overallStatus, minRank };
   }
 
-  // ---------- Fallback Local (caso o navegador abra sem internet) ----------
+  // ---------- Fallback Local (isolado por base) ----------
   function loadLocalVehicles() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEYS.LOCAL_VEHICLES);
+      const raw = localStorage.getItem(getLocalVehiclesStorageKey());
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
@@ -231,7 +283,7 @@
 
   function saveLocalVehicles(list) {
     try {
-      localStorage.setItem(STORAGE_KEYS.LOCAL_VEHICLES, JSON.stringify(list));
+      localStorage.setItem(getLocalVehiclesStorageKey(), JSON.stringify(list));
     } catch (_) {
       // ignora limite de storage
     }
@@ -499,7 +551,7 @@
   async function firestoreClearAll() {
     if (!hasFirebaseConfigured()) {
       state.vehicles = [];
-      localStorage.removeItem(STORAGE_KEYS.LOCAL_VEHICLES);
+      localStorage.removeItem(getLocalVehiclesStorageKey());
       return;
     }
     const current = await firestoreListVehicles();
@@ -512,7 +564,7 @@
       await firestoreCommitWrites(writes);
     }
     state.vehicles = [];
-    localStorage.removeItem(STORAGE_KEYS.LOCAL_VEHICLES);
+    localStorage.removeItem(getLocalVehiclesStorageKey());
   }
 
   async function firestoreBatchImport(vehicles) {
@@ -1846,6 +1898,7 @@
   // ---------- Modal: Status do Firebase & Importação ----------
   function openDatabaseModal() {
     const fbCfg = getFirebaseConfig();
+    const base = getActiveBase();
     const badge = document.getElementById('modal-conn-badge');
     const desc = document.getElementById('modal-conn-desc');
 
@@ -1856,9 +1909,9 @@
       badge.textContent = 'Erro de conexão';
       desc.textContent = state.connectionErrorDetail || 'Não foi possível conectar ao Firebase Firestore.';
     } else if (state.firebaseConnected && fbCfg) {
-      badge.textContent = `Firebase online · ${fbCfg.projectId}`;
+      badge.textContent = `Firebase online · ${base.code}`;
       badge.classList.add('is-connected');
-      desc.textContent = `Coleção "${getCollectionName()}" sincronizada em tempo real. Todos os cadastros, renovações e observações ficam salvos automaticamente.`;
+      desc.textContent = `Base ${base.code} conectada à coleção isolada "${getCollectionName()}" no projeto ${fbCfg.projectId}. Todos os cadastros, renovações e observações ficam salvos automaticamente.`;
     } else {
       badge.textContent = 'Armazenamento local';
       desc.textContent = 'Firebase não configurado ou sem conexão com a internet.';
@@ -1871,7 +1924,7 @@
     e.preventDefault();
     const daysVal = parseInt(document.getElementById('alert-days-input').value, 10);
     if (!Number.isNaN(daysVal) && daysVal >= 1 && daysVal <= 180) {
-      localStorage.setItem(STORAGE_KEYS.ALERT_DAYS, String(daysVal));
+      localStorage.setItem(getAlertDaysStorageKey(), String(daysVal));
     }
     closeModal('sheets-modal');
     renderAll();
@@ -2000,9 +2053,10 @@
     const url = URL.createObjectURL(blob);
 
     const todayStr = toISODate(getTodayStart());
+    const baseSlug = getActiveBase().key;
     const link = document.createElement('a');
     link.href = url;
-    link.download = `controle-viaturas-${todayStr}.csv`;
+    link.download = `controle-viaturas-${baseSlug}-${todayStr}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -2033,9 +2087,10 @@
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const todayStr = toISODate(getTodayStart());
+    const baseSlug = getActiveBase().key;
     const link = document.createElement('a');
     link.href = url;
-    link.download = `backup-viaturas-${todayStr}.json`;
+    link.download = `backup-viaturas-${baseSlug}-${todayStr}.json`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -2299,8 +2354,12 @@
 
   // ---------- Inicialização ----------
   function init() {
-    if (window.FLEET_CONFIG && window.FLEET_CONFIG.FLEET_TITLE) {
-      document.getElementById('fleet-title').textContent = window.FLEET_CONFIG.FLEET_TITLE;
+    const base = getActiveBase();
+    document.title = base.pageTitle;
+    document.getElementById('fleet-title').textContent = base.title;
+    const cockpitEyebrow = document.getElementById('cockpit-eyebrow');
+    if (cockpitEyebrow) {
+      cockpitEyebrow.textContent = `Disponibilidade · ${base.code}`;
     }
     bindEvents();
     initFirebase();

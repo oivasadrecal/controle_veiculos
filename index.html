@@ -11,8 +11,29 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Frota OTNB-CX">
-  <link rel="manifest" href="manifest.json?v=20261209">
+  <meta name="apple-mobile-web-app-title" id="apple-app-title" content="Frota OTNB-CX">
+  <link rel="manifest" id="app-manifest" href="manifest.json?v=20261229">
+  <script>
+    // Ajusta manifest e título do atalho no celular conforme ?base= antes de montar a página
+    (function () {
+      var p = new URLSearchParams(window.location.search).get('base');
+      var key = (p || '').trim().toLowerCase();
+      var manifestMap = {
+        'otnb-ni': { href: 'manifest-otnb-ni.json?v=20261229', appTitle: 'Frota OTNB-NI', docTitle: 'Controle de Vencimentos da Frota OTNB-NI — Dielétrico, Tacógrafo e Acústico' },
+        'ni': { href: 'manifest-otnb-ni.json?v=20261229', appTitle: 'Frota OTNB-NI', docTitle: 'Controle de Vencimentos da Frota OTNB-NI — Dielétrico, Tacógrafo e Acústico' },
+        'otnb-qm': { href: 'manifest-otnb-qm.json?v=20261229', appTitle: 'Frota OTNB-QM', docTitle: 'Controle de Vencimentos da Frota OTNB-QM — Dielétrico, Tacógrafo e Acústico' },
+        'qm': { href: 'manifest-otnb-qm.json?v=20261229', appTitle: 'Frota OTNB-QM', docTitle: 'Controle de Vencimentos da Frota OTNB-QM — Dielétrico, Tacógrafo e Acústico' }
+      };
+      var match = manifestMap[key];
+      if (match) {
+        var mLink = document.getElementById('app-manifest');
+        var aTitle = document.getElementById('apple-app-title');
+        if (mLink) mLink.setAttribute('href', match.href);
+        if (aTitle) aTitle.setAttribute('content', match.appTitle);
+        document.title = match.docTitle;
+      }
+    })();
+  </script>
   <link rel="icon" type="image/jpeg" href="imagem/cesto%20aereo.jpg">
   <link rel="apple-touch-icon" href="imagem/cesto%20aereo.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +41,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261209">
+  <link rel="stylesheet" href="styles.css?v=20261229">
 </head>
 
 <body>
@@ -210,7 +231,7 @@
         <!-- Coluna Esquerda: Cockpit Escuro com Tacômetro Semicircular + Status Operacionais -->
         <div class="telemetry-cockpit">
           <div class="cockpit-header">
-            <span class="cockpit-eyebrow">Disponibilidade · OTNB-CX</span>
+            <span class="cockpit-eyebrow" id="cockpit-eyebrow">Disponibilidade · OTNB-CX</span>
             <span class="cockpit-total-tag" id="cockpit-total-tag">0 viaturas</span>
           </div>
 
@@ -720,8 +741,8 @@
   <!-- Região de Notificações (Toast) -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="config.js?v=20261209"></script>
-  <script src="app.js?v=20261209"></script>
+  <script src="config.js?v=20261229"></script>
+  <script src="app.js?v=20261229"></script>
 </body>
 
 </html>
